@@ -20,7 +20,7 @@ library(ggsci)
 
 
 
-#Import the complete, compiled dataset Rett Phase 1 dataset.
+#Import the complete, compiled Rett Phase 1 dataset.
 
 Rett_Phase_1 <- read.csv("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/RETT_p1_rev_final_nextflow_dataset_withthetas_bird_reordered.csv")
 
@@ -42,7 +42,7 @@ my_theme <- theme(axis.text.x = element_text(size = 12), axis.text.y = element_t
                   title = element_text(size = 9),
                   legend.title = element_text(size=14), legend.text = element_text(size=12),
                   strip.text = element_text(size = 10), panel.grid.major = element_blank(),
-                  panel.grid.minor = element_blank(), legend.position = "none")
+                  panel.grid.minor = element_blank())
 
 colors <-  c("navyblue","firebrick4" )
 fill <- c( "white", "grey90")
@@ -82,6 +82,8 @@ ggsave(
 
 
 #All Gait variables, Gx by age boxplots----
+
+#Make a list of the gait variables.
 GaitCols <- colnames(Rett_Phase_1)    
 GaitCols <- GaitCols[c(14:89)]
 
@@ -93,7 +95,7 @@ for (var in GaitCols){
     geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.2)+
     scale_fill_manual(values=fill) +
     scale_color_manual(values=colors) +
-    labs(x="Age Cat (weeks)", fill = "Genotype")+
+    labs(x="Age Cat (weeks)", fill = "Genotype", color = "Genotype")+
     theme_bw()+
     my_theme
   
@@ -101,24 +103,27 @@ for (var in GaitCols){
   print(plot)
 }
 
+#Save plots in a 2x2 grid in a PDF doc.
 gait_plots <-gridExtra::marrangeGrob(plot_list, nrow=2, ncol=2)
 ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/Gaitplots_All.pdf",
           gait_plots, width = 14, height = 10, units = "in", dpi = 300)
 
 
 #All Morphometric variables----
-MorphCols <- colnames(All_Rett_Data)    
-MorphCols <- MorphCols[c(97:113)]
+
+#Make a list of the morphometric variables.
+MorphCols <- colnames(Rett_Phase_1)    
+MorphCols <- MorphCols[c(90:103)]
 
 plot_list <- list()
 
 for (var in MorphCols){
-  plot <- ggplot(data = All_Rett_Data, aes_string(x="Timepoint", y=var, fill = "Tx"))+ 
+  plot <- ggplot(data = Rett_Phase_1, aes(y = .data[[var]], x=AgeCat, color = Gx, fill = Gx))+ 
     geom_boxplot(outlier.shape = NA)+
-    geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.5)+
-    scale_fill_manual(values=c("white", "grey")) +
-    #facet_wrap("Cohort", labeller = labeller(Cohort = c("A" = "Cohort A", "B" = "Cohort B")))+
-    labs(x="Timepoint (weeks)", fill = "Genotype")+
+    geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.2)+
+    scale_fill_manual(values=fill) +
+    scale_color_manual(values=colors) +
+    labs(x="Age Cat (weeks)", fill = "Genotype", color = "Genotype")+
     theme_bw()+
     my_theme
   
@@ -127,10 +132,36 @@ for (var in MorphCols){
 }
 
 morpho_plots <-gridExtra::marrangeGrob(plot_list, nrow=2, ncol=2)
-ggsave("~/Desktop/R_Projects/Rett/Figures/morphoplots_bycohort.pdf", morpho_plots)
-ggsave("~/Desktop/R_Projects/Rett/Figures/morphoplots_all.pdf", morpho_plots)
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/Morphoplots_All.pdf",
+          morpho_plots, width = 14, height = 10, units = "in", dpi = 300)
+
+#All F Boli variables----
+FBoliCols <- colnames(Rett_Phase_1)    
+FBoliCols <- FBoliCols[c(104:106)] 
+
+plot_list <- list()
+
+for (var in FBoliCols){
+  plot <- ggplot(data = Rett_Phase_1, aes(y = .data[[var]], x=AgeCat, color = Gx, fill = Gx))+ 
+    geom_boxplot(outlier.shape = NA)+
+    geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.2)+
+    scale_fill_manual(values=fill) +
+    scale_color_manual(values=colors) +
+    labs(x="Age Cat (weeks)", fill = "Genotype", color = "Genotype")+
+    theme_bw()+
+    my_theme
+  
+  plot_list[[var]] <- plot
+  print(plot)
+}
+
+FB_plots <-gridExtra::marrangeGrob(plot_list, nrow=2, ncol=2)
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/FBplots_All.pdf",
+          morpho_plots, width = 14, height = 10, units = "in", dpi = 300)
+
 
 #All JABS features variables----
+#Break the JABS features into three groups by time bin for plotting.
 Features_20 <- Rett_Phase_1 %>% select(contains("bin_avg_20") | contains("bin_first_20") | contains("bin_sum_20") | contains("bin_last_20"))
 Features_20 <- Features_20[, order(colnames(Features_20))] 
 Feature20Cols <- colnames(Features_20) 
@@ -143,102 +174,40 @@ Feature55Cols <- colnames(Features_55)
 
 plot_list <- list()
 
-for (var in Feature5Cols){
-plot<-  
-  ggplot(data = Rett_Phase_1, aes_string(x="AgeCat", y=var,  color = "Gx", fill = "Gx"))+
-  geom_boxplot(outlier.shape = NA)+
-  geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.5)+
-  scale_fill_manual(values=fill) +
-  scale_color_manual(values = colors)+
-  #facet_wrap("Gx") + 
-  labs(x="Age Category (weeks)",  color = "Genotype", fill = "Genotype")+
-  theme_bw()+
-  my_theme
+#Adjust dataframe name below to plot data from different time bins.
+for (var in Feature55Cols){
+plot <- ggplot(data = Rett_Phase_1, aes(y = .data[[var]], x=AgeCat, color = Gx, fill = Gx))+ 
+    geom_boxplot(outlier.shape = NA)+
+    geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.2)+
+    scale_fill_manual(values=fill) +
+    scale_color_manual(values=colors) +
+    labs(x="Age Cat (weeks)", fill = "Genotype", color = "Genotype")+
+    theme_bw()+
+    my_theme
   
   plot_list[[var]] <- plot
   #print(plot)
 }
 
 feature_plots <-gridExtra::marrangeGrob(plot_list, nrow=2, ncol=2, top = NULL)
-ggsave("/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/Phase_1_rev/Figures/Feature5plots.pdf", 
-      feature_plots, width = 14, height = 10, units = "in", dpi = 300)
 
-#One variable at a time.----
-Boxplot <- ggplot(data = Rett_Phase_1, aes(x=AgeCat, y=Amplitude_Tail_Tip.10,  color = Gx, fill = Gx))+
-  geom_boxplot(outlier.shape = NA)+ #(outlier.size = 1)+
-  #geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.3)+
-  scale_fill_manual(values=fill) +
-  scale_color_manual(values = colors)+
-  #facet_wrap("Gx") + 
-  labs(x="Age Category (weeks)", y = "Tail Tip Amplitude.10", color = "Genotype", fill = "Genotype")+
-  theme_bw()+
-  my_theme
-print(Boxplot)
-
-ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/Phase_1_rev/Figures/UnsupRear_time55_nodots.png",
-  plot = Boxplot,
-  width = 2.5,
-  height = 2,
-  dpi = 300)
-
-#All F Boli variables----
-FBoliCols <- colnames(All_Rett_Data)    
-FBoliCols <- FBoliCols[c(210:212)] #double check these variable numbers
-
-plot_list <- list()
-
-for (var in FBoliCols){
-  plot <- ggplot(data = Rett_Phase_1, aes_string(x="Timepoint", y=var, fill = "Tx"))+ 
-    geom_boxplot(outlier.shape = NA)+
-    geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.5)+
-    scale_fill_manual(values=c("white","grey" )) +
-    #facet_wrap("Cohort", labeller = labeller(Cohort = c("A" = "Cohort A", "B" = "Cohort B")))+
-    labs(x="Timepoint (weeks)", fill = "Genotype")+
-    theme_bw()+
-    my_theme
-  
-  plot_list[[var]] <- plot
-  print(plot)
-}
-
-
-FB_plots <-gridExtra::marrangeGrob(plot_list, nrow=2, ncol=2)
-ggsave("~/Desktop/R_Projects/Rett/Figures/FB_plots_bycohort.pdf", FB_plots)
-ggsave("~/Desktop/R_Projects/Rett/Figures/FB_plots_all.pdf", FB_plots)
-
-#One variable at a time.----
-Boxplot<-ggplot(data = Rett_Phase_1, aes(x=Timepoint, y=Rearing_unsupported_time_secs_bin_avg_55, color = Gx, fill = Gx))+ 
-     geom_boxplot(outlier.size = 1)+  #outlier.shape = NA)+
-     #geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.3)+
-     scale_fill_manual(values=fill) +
-     scale_color_manual(values=colors) +
-     labs(x="Age Category (weeks)", y="Total Time (min)", title = "Unsupported Rearing", color = "Genotype", fill = "Genotype")+
-     theme_bw()+
-     my_theme
-print(Boxplot)
-  
-#Save plot in standard size
-ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/Phase_1/Figures/UnsuppRear55_nodots.png",
-  plot = Boxplot,
-  width = 2.5,
-  height = 2,
-  dpi = 300)
+#Adjust saved filename to match time bin.
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/JABS_55_plots_All.pdf",
+          feature_plots, width = 14, height = 10, units = "in", dpi = 300)
 
 #Bird scoring boxplots----
-BirdCols1 <- colnames(Rett_Phase_1)    
-BirdCols1 <- BirdCols1[c(214:221)] #double check these variable numbers
+BirdCols <- colnames(Rett_Phase_1)    
+BirdCols <- BirdCols[c(108:114)] 
 
 plot_list <- list()
 
 for (var in BirdCols){
-  plot <- ggplot(data = All_Rett_Data, aes_string(x="Timepoint", y=var, fill = "Tx"))+ 
+plot <- ggplot(data = Rett_Phase_1, aes(y = .data[[var]], x=AgeCat, color = Gx, fill = Gx))+ 
     geom_boxplot(outlier.shape = NA)+
-    geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.5)+
-    scale_fill_manual(values=c("white","grey" )) +
-    #facet_wrap("Cohort", labeller = labeller(Cohort = c("A" = "Cohort A", "B" = "Cohort B")))+
-    labs(x="Timepoint (weeks)", fill = "Genotype")+
+    geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.2)+
+    scale_fill_manual(values=fill) +
+    scale_color_manual(values=colors) +
+    labs(x="Age Cat (weeks)", fill = "Genotype", color = "Genotype")+
     theme_bw()+
     my_theme
   
@@ -248,80 +217,89 @@ for (var in BirdCols){
 
 
 Bird_plots <-gridExtra::marrangeGrob(plot_list, nrow=2, ncol=2)
-ggsave("~/Desktop/R_Projects/Rett/Figures/Bird_plots_bycohort.pdf", FB_plots)
-ggsave("~/Desktop/R_Projects/Rett/Figures/Bird_plots_all.pdf", FB_plots)
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/Birdplots_All.pdf",
+          morpho_plots, width = 14, height = 10, units = "in", dpi = 300)
+
+
+#Boxplot of one variable of interest at a time.----
+#In the aes, change "y = " to the variable and adjust the y = label to the appropriate description.
+
+Boxplot <- ggplot(data = Rett_Phase_1, aes(x=AgeCat, y=Amplitude_Tail_Tip.10,  color = Gx, fill = Gx))+
+  geom_boxplot(outlier.shape = NA)+
+  geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.2)+
+  scale_fill_manual(values=fill) +
+  scale_color_manual(values = colors)+
+  labs(x="Age Category (weeks)", y = "Tail Tip Amplitude.10", color = "Genotype", fill = "Genotype")+
+  theme_bw()+
+  my_theme
+print(Boxplot)
+
+#Adjust the name and size of the plot as needed.
+ggsave(
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/AmpTailTip_10.png",
+  plot = Boxplot,
+  width = 2.5,
+  height = 2,
+  dpi = 300)
 
 
 
 # Plot mean and SD for each Bird Score variable by TestWeek and Genotype----
 BirdCols <- colnames(Rett_Phase_1)    
-BirdCols <- BirdCols[c(119:125)]
+BirdCols <- BirdCols[c(108:114)] 
 
-summary_data <- Rett_Phase_1 %>%
-  select(Timepoint, Gx, all_of(BirdCols)) %>%
+summary_bird <- Rett_Phase_1 %>%
+  select(AgeCat, Gx, all_of(BirdCols)) %>%
   pivot_longer(cols = all_of(BirdCols), 
                names_to = "Variable", 
                values_to = "Score") %>%
-  group_by(Variable, Timepoint, Gx) %>%
+  group_by(Variable, AgeCat, Gx) %>%
   summarise(
     Mean = mean(Score, na.rm = TRUE),
     SD = sd(Score, na.rm = TRUE),
     N = n(),
     .groups = "drop"
   )
-
-#Add 0.2 to test week of treated group to make error bars more visible.
-summary_data <- summary_data %>% 
-                mutate(Timepoint = case_when(Gx == "Hemi" ~ Timepoint + 0.2,
-                                                    TRUE ~ Timepoint))
+#Add 0.2 to age cat of Hemi group to make error bars not overlap.
+# Need to make AgeCat back into numeric variable first.
+summary_bird <- summary_bird %>% 
+            mutate(AgeCat = as.numeric(as.character(AgeCat))) |> 
+            mutate(AgeCat = case_when(Gx == "Hemi" ~ AgeCat + 0.2,
+                                                TRUE ~ AgeCat))
 
 # Create a plot for each variable
 for(var in BirdCols) {
   # Filter data for the current variable
-  plot_data <- summary_data %>%
+  plot_data <- summary_bird %>%
     filter(Variable == var)
 
   plot_list <- list() 
   
   # Create the plots
  plot<- 
-   ggplot(data = plot_data, aes(x = Timepoint, y = Mean, color = Gx, group = Gx)) +
+   ggplot(data = plot_data, aes(x = AgeCat, y = Mean, color = Gx, group = Gx)) +
     geom_line(size = 1) +
     geom_point(size = 3) +
     geom_errorbar(aes(ymin = Mean - SD, ymax = Mean + SD), 
                   width = 0.2, 
                   alpha = 0.7) +
-    #facet_wrap(~ Gx, ncol = 2) +
-    #scale_x_continuous(limits = c(3, 11), breaks = (3:10)) +
-    labs(
-      title = paste("Mean ±SD of", var, "by Test Week"),
+   scale_x_continuous(limits = c(2.5, 10.5), breaks = 3:10)+
+   scale_color_manual(values = colors)+
+   labs(
       x = "Age Category (weeks)",
-      #y = "Sum Bird Score",
       y = paste(var, "Score"),
       color = "Genotype"
     ) +
     theme_bw() +
-    theme(
-      plot.title = element_text(hjust = 0.5, face = "bold", size = 14),
-      axis.title = element_text(size = 12),
-      axis.text = element_text(size = 10),
-      legend.position = "right",
-      legend.title = element_text(face = "bold"),
-      strip.text = element_text(face = "bold", size = 11),
-      strip.background = element_rect(fill = "lightgray"),
-      panel.grid.major = element_blank(),
-      panel.grid.minor = element_blank()
-    ) +
-    scale_color_manual(values = colors)
+    my_theme
     
- 
  plot_list[[var]] <- plot
  print(plot)
 }
 
 #Create a combined plot with all variables
-combined_plot <- ggplot(summary_data %>% filter(Variable != "Sum_Bird"), 
-                        aes(x = Timepoint, y = Mean, color = Gx, group = Gx)) +
+combined_plot <- ggplot(summary_bird %>% filter(Variable != "Sum_Bird"), 
+                        aes(x = AgeCat, y = Mean, color = Gx, group = Gx)) +
   geom_line(size = 0.5) +
   geom_point(size = 2) +
   geom_errorbar(aes(ymin = Mean - SD, ymax = Mean + SD), 
@@ -335,52 +313,41 @@ combined_plot <- ggplot(summary_data %>% filter(Variable != "Sum_Bird"),
     y = "Score (Mean ± SD)",
     color = "Genotype") +
   theme_bw() +
-  theme(
-    plot.title = element_text(hjust = 0.5, face = "bold", size = 14),
-    axis.title = element_text(size = 16),
-    axis.text = element_text(size = 14),
-    legend.position = "none",
-    legend.title = element_text(face = "bold"),
-    strip.text = element_text(face = "bold", size = 14),
-    strip.background = element_rect(fill = "lightgray"),
-    panel.grid.major = element_blank(),
-    panel.grid.minor = element_blank()
-  ) 
+  my_theme
+
 print(combined_plot)
 
 # Save the combined plot
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/Phase_1/Figures/All_Bird_Vars_Combined_plot2.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/All_Bird_Vars_Combined_plot.png",
   plot = combined_plot,
-  width = 15.35,
-  height = 4,
+  width = 10,
+  height = 6,
   dpi = 300
 )
 
-#Create and save a plot for one variable only
-One_Bird <- ggplot(data = summary_data |> filter(Variable == "Sum_Bird"), 
-        aes(x = Timepoint, y = Mean, color = Gx, group = Gx)) +
+#Create and save a Bird Score mean +/- SD plot for one variable only-----
+One_Bird <- ggplot(data = summary_bird |> filter(Variable == "Sum_Bird"), 
+              aes(x = AgeCat, y = Mean, color = Gx, group = Gx)) +
   geom_line(size = 1) +
   geom_point(size = 3) +
   geom_errorbar(aes(ymin = Mean - SD, ymax = Mean + SD), 
                   width = 0.2, 
                   alpha = 0.7) +
   scale_color_manual(values = colors)+
-  scale_x_continuous(breaks = c(3,4,5,6,7,8,9,10)) +
+  scale_x_continuous(limits = c(2.5, 10.5), breaks = 3:10)+
   labs(
-      #title = paste("Mean ±SD of", var, "by Test Week"),
       x = "Age Category (weeks)",
-      y = "Sum Bird Score",
+      y = "Sum Bird Score (mean +/- SD)",
       color = "Genotype"
     ) +
   theme_bw() +
   my_theme
-    
 print(One_Bird)
 
 # Save the single plot. Change name to match variable
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/Phase_1/Figures/Sum_bird.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/Sum_bird.png",
   plot = One_Bird,
   width = 4,
   height = 3,
@@ -388,25 +355,25 @@ ggsave(
 )
 
 #Bird consistency over time for each individual.----
-All_Rett_Data %>% filter(Tx == "Hemi") %>% 
-ggplot(aes(x=Timepoint, y=Sum_Bird, group = mID))+ 
-  geom_line(aes(color = Tx),  show.legend = FALSE)+
-  geom_point(aes(color = Tx), size =2, show.legend = FALSE)+
-  scale_color_manual(values=c("steelblue")) +
-  ylim(0,7)+
+Rett_Phase_1 %>% filter(Gx == "Hemi") %>% 
+ggplot(aes(x=AgeCat, y=Sum_Bird, group = MouseID, color = Gx))+ 
+  geom_line(show.legend = FALSE)+
+  geom_point(size =2, show.legend = FALSE)+
+  scale_color_manual(values=c("firebrick4")) +
+  scale_y_continuous(limits = c(0, 12), breaks = c(2,6,10))+
   labs(x="Timepoint (weeks)", y="Sum Bird Score", title = "Hemi Mice")+
-  facet_wrap(vars(mID), nrow = 6, ncol = 4)+ 
+  facet_wrap(vars(MouseID), nrow = 6, ncol = 4)+ 
   theme_bw()+
   my_theme
 
-All_Rett_Data %>% filter(Tx == "WT") %>% 
-  ggplot(aes(x=Timepoint, y=Sum_Bird, group = mID))+ 
-  geom_line(aes(color = Tx),  show.legend = FALSE)+
-  geom_point(aes(color = Tx), size =2, show.legend = FALSE)+
-  scale_color_manual(values=c("black")) +
-  ylim(0,7)+
+Rett_Phase_1 %>% filter(Gx == "WT") %>% 
+  ggplot(aes(x=AgeCat, y=Sum_Bird, group = MouseID, color = Gx))+ 
+  geom_line(show.legend = FALSE)+
+  geom_point(size =2, show.legend = FALSE)+
+  scale_color_manual(values=c("navy")) +
+  scale_y_continuous(limits = c(0, 12), breaks = c(2,6,10))+
   labs(x="Timepoint (weeks)", y="Sum Bird Score", title = "WT Mice")+
-  facet_wrap(vars(mID), nrow = 6, ncol = 4)+ 
+  facet_wrap(vars(MouseID), nrow = 7, ncol = 4)+ 
   theme_bw()+
   my_theme
 
