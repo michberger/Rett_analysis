@@ -2,59 +2,120 @@
 #repeated measures effects of age. 
 #Models with gait variables also incorporate speed bin and body length.
 
+library(ggplot2)
+library(tidyverse)
+library(nlme)
+library(lme4)
+library(devtools)
+library(patchwork)
+library(lubridate)
+library(viridis)
+library(rstatix)
+library(colorRamp2)
+library(circlize)
+library(grid)
+library(ComplexHeatmap)
+library(corrplot)
+library(Hmisc)
+library(janitor)
+library(data.table)
+library(lmerTest)
+library(ggsci)
 
-#Some Repeated Measures ANOVAs
+#Import the complete, compiled Rett Phase 1 dataset.
 
-#Linear models with repeated or within-subjects design. This does not include interaction
-analysis <-lme(Distance.Traveled ~ Tx + age_wks + Cohort, random = ~1|MouseID, data = All_Rett_Data)
+Rett_Phase_1 <- read.csv("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/RETT_p1_rev_final_nextflow_dataset_withthetas_bird_reordered.csv")
+
+#Fix a genotype assignment
+Rett_Phase_1 <- Rett_Phase_1 %>% mutate(Gx = case_when(MouseID == "RE51304" ~ "WT",
+                                                         TRUE ~ Gx)) 
+
+#Change some variables to Dates and Factors.----
+Rett_Phase_1$TestDate <- mdy(Rett_Phase_1$TestDate)
+Rett_Phase_1$DOB <- mdy(Rett_Phase_1$DOB)
+Rett_Phase_1$Cohort <- factor(Rett_Phase_1$Cohort)
+Rett_Phase_1$AgeCat <- factor(Rett_Phase_1$AgeCat)
+Rett_Phase_1$Gx <- factor(Rett_Phase_1$Gx, levels = c("WT", "Hemi"))
+
+#Set plotting theme defaults. -----
+my_theme <- theme(axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12),
+                  axis.title.x = element_text(size = 14), axis.title.y = element_text(size = 14),
+                  title = element_text(size = 9),
+                  legend.title = element_text(size=14), legend.text = element_text(size=12),
+                  strip.text = element_text(size = 10), panel.grid.major = element_blank(),
+                  panel.grid.minor = element_blank())
+
+colors <-  c("navyblue","firebrick4" )
+fill <- c( "white", "grey90")
+
+
+#Linear mixed effects model with interaction and repeated-measures design. -----
+analysis <-lmer(aABC_mean ~ Gx * AgeCat + (1|MouseID), data = Rett_Phase_1)
 summary(analysis)
+anova(analysis)
 
-analysis2 <-lme(Distance.Traveled ~ Tx + age_wks, random = ~1|MouseID, data = All_Rett_Data)
-summary(analysis2)
+#Check for appropriate fit of data
+plot(analysis)  # residuals vs fitted — check for no pattern, constant spread
+qqnorm(resid(analysis)); qqline(resid(analysis))
 
-analysis3 <-lme(Distance.Traveled ~ Tx * age_wks * Cohort, random = ~1|MouseID, data = All_Rett_Data)
-summary(analysis3)
+#Check for overfitting
+isSingular(analysis)
 
+#Compare fit of model with interaction to one with main effects only
+analysis_main <- lmer(aABC_mean ~ Gx + AgeCat + (1|MouseID), data = Rett_Phase_1, REML = FALSE)
+summary(analysis_main)
+anova(analysis_main)
 
-#Linear models with repeated or within-subjects design. This includes interaction
-analysis2 <-lme(Weight_g ~ Treatment * Age_wks, random = ~1|Mouse_ID, data = weight2)
-summary(analysis2)
-
-anova(analysis3, analysis2)
-
-
-#Linear models analysis ----
-
-#This model does not include an interaction term. Change dependent variable as needed.
-analysis1 <-lme(bin_avg_55.Locomotion_distance_cm ~ Tx + Timepoint, random = ~1|mID, data = All_Rett_Data, na.action = na.exclude)
-
-#This model contains and interaction term.
-analysis1 <-lme(bin_avg_55.Rearing_unsupported_time_secs ~ Tx * Timepoint, random = ~1|mID, data = All_Rett_Data, na.action = na.exclude)
-
-summary(analysis1)
-anova(analysis1)
+anova(analysis_main, update(analysis, REML = FALSE))
 
 
-#Gait models ----
-gait_10 <- Rett_Phase_1 %>% select(mID, Date, Gx, Cohort, age_wks, Timepoint:Speed_Variance, ends_with(".10"))
+#Gait models with body length and speed bin ----
+
+#Make a long version of the gait data with a speed bin variable.
+gait_10 <- Rett_Phase_1 %>% select(MouseID, TestDate, Gx, Cohort, TestAge_wks, AgeCat, 
+                                    Distance_Traveled:Speed_Variance, ends_with(".10")) |> 
+                            mutate(Speed_Bin = 10)
 colnames(gait_10) <- sub(".10.*", "", colnames(gait_10))
             
-gait_15 <- Rett_Phase_1 %>% select(mID, Date, Gx, Cohort, age_wks, Timepoint:Speed_Variance, ends_with(".15"))
+gait_15 <- Rett_Phase_1 %>% select(MouseID, TestDate, Gx, Cohort, TestAge_wks, AgeCat, 
+                                    Distance_Traveled:Speed_Variance, ends_with(".15")) |> 
+                            mutate(Speed_Bin = 15)
 colnames(gait_15) <- sub(".15.*", "", colnames(gait_15))
 
-gait_20 <- Rett_Phase_1 %>% select(mID, Date, Gx, Cohort, age_wks, Timepoint:Speed_Variance, ends_with(".20"))
+gait_20 <- Rett_Phase_1 %>% select(MouseID, TestDate, Gx, Cohort, TestAge_wks, AgeCat, 
+                                    Distance_Traveled:Speed_Variance, ends_with(".20"))|> 
+                            mutate(Speed_Bin = 20)
 colnames(gait_20) <- sub(".20.*", "", colnames(gait_20))
 
-gait_25 <- Rett_Phase_1 %>% select(mID, Date, Gx, Cohort, age_wks, Timepoint:Speed_Variance, ends_with(".25"))
+gait_25 <- Rett_Phase_1 %>% select(MouseID, TestDate, Gx, Cohort, TestAge_wks, AgeCat, 
+                                    Distance_Traveled:Speed_Variance, ends_with(".25"))|> 
+                            mutate(Speed_Bin = 25)
 colnames(gait_25) <- sub(".25.*", "", colnames(gait_25))
 
 gait_long <- rbind(gait_10, gait_15, gait_20, gait_25)
 
-m1<- lmer(data = gait_long, Temporal_Symmetry ~ Gx * age_wks  + Body_Length + Speed_Bin + (1|mID),  na.action = na.exclude)
+#Linear mixed effects model with interaction and repeated-measures design.
+m1<- lmer(data = gait_long, Temporal_Symmetry ~ Gx * AgeCat + Body_Length + Speed_Bin + (1|MouseID),  na.action = na.exclude)
 summary(m1)
-m2<- lmer(data = gait_long, Temporal_Symmetry ~ Gx + age_wks  + Body_Length + Speed_Bin + (1|mID),  na.action = na.exclude)
+anova(m1)
+
+#Check for appropriate fit of data
+plot(m1)  # residuals vs fitted — check for no pattern, constant spread
+qqnorm(resid(m1)); qqline(resid(m1))
+
+#Check for overfitting
+isSingular(m1)
+
+#Linear mixed effects model with no interaction and repeated-measures design.
+m2<- lmer(data = gait_long, Temporal_Symmetry ~ Gx + AgeCat  + Body_Length + Speed_Bin + (1|MouseID),  na.action = na.exclude)
 summary(m2)
+anova(m2)
+
+#Determine if model with or without interaction fits better
 anova(m1, m2) 
+
+
+######Keep the analyses below???######-----
 
 #Model 3 from Sheppard et al: Phenotype ~ Bodylength + Genotype + Age + Speed_Bin + RE----
 
