@@ -12,18 +12,18 @@ library(ComplexHeatmap)
 
 #Import the complete, compiled Rett Phase 1 dataset.
 
-Rett_Phase_1 <- read.csv("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/RETT_p1_rev_final_nextflow_dataset_withthetas_bird_reordered.csv")
+data <- read.csv("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/RETT_p1_rev_final_nextflow_dataset_withthetas_bird_reordered.csv")
 
 #Fix a genotype assignment
-Rett_Phase_1 <- Rett_Phase_1 %>% mutate(Gx = case_when(MouseID == "RE51304" ~ "WT",
+data <- data %>% mutate(Gx = case_when(MouseID == "RE51304" ~ "WT",
                                                          TRUE ~ Gx)) 
 
 #Change some variables to Dates and Factors.----
-Rett_Phase_1$TestDate <- mdy(Rett_Phase_1$TestDate)
-Rett_Phase_1$DOB <- mdy(Rett_Phase_1$DOB)
-Rett_Phase_1$Cohort <- factor(Rett_Phase_1$Cohort)
-Rett_Phase_1$AgeCat <- factor(Rett_Phase_1$AgeCat)
-Rett_Phase_1$Gx <- factor(Rett_Phase_1$Gx, levels = c("WT", "Hemi"))
+data$TestDate <- mdy(data$TestDate)
+data$DOB <- mdy(data$DOB)
+data$Cohort <- factor(data$Cohort)
+data$AgeCat <- factor(data$AgeCat)
+data$Gx <- factor(data$Gx, levels = c("WT", "Hemi"))
 
 #Set plotting theme defaults. -----
 my_theme <- theme(axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12),
@@ -55,7 +55,7 @@ fill <- c( "white", "grey90")
   #Impute remaining NAs (e.g., with mean of each Gx/Sex group)
   df_filtered_imputed <- df_filtered %>% 
     #group_by(Grp) %>%
-    group_by(Gx_cat2) %>% 
+    group_by(Gx) %>% 
     mutate(across(where(is.numeric), ~ ifelse(is.na(.), mean(., na.rm = TRUE), .))) %>% 
     ungroup()
 
@@ -66,9 +66,9 @@ print(colnames(df_filtered_imputed))
 
 #Isolate metadata info and features. Change column locations to match your data.
   meta <- colnames(df_filtered_imputed)    
-  meta <- meta[c(3:16, 407,408)]
+  meta <- meta[c(3:13)]
   features <- colnames(df_filtered_imputed)    
-  features <- features[c(17:106, 108:404, 406)]
+  features <- features[c(14:103, 107, 115:387)] #Excluding thetas and Bird vars
   
   #Combine only metadata and features columns. 
   dt <- df_filtered_imputed |> dplyr::select(any_of(c(meta, features)))
@@ -86,19 +86,18 @@ print(colnames(df_filtered_imputed))
  #remove zero variance features
   remove_features <- c(zero_var_features)
   X <- dt |> dplyr::select(setdiff(features, remove_features))  
- X2 <- dt |> filter(Gx_cat2 =="Dlg4_cass/Cre_neg" | Gx_cat2 == "Dlg4_WT/Cre_neg") |> 
-            dplyr::select(setdiff(features, remove_features))     
+    
 
 # If get an Error in `La.svd()`:
 # error code 1 from Lapack routine 'dgesdd' 
 #When running spca below, run this line first:
 options(matprod = "internal")
 
-  pca.results <- mixOmics::spca(X2, scale = TRUE, ncomp = 40) #this determines the number of PCs. look at scree to determine.
+  pca.results <- mixOmics::spca(X, scale = TRUE, ncomp = 40) #this determines the number of PCs. look at scree to determine.
   dfpc <- pca.results$X%*%pca.results$loadings[[1]] |> 
-            bind_cols(dt |> filter(Gx_cat2 =="Dlg4_cass/Cre_neg" | Gx_cat2 == "Dlg4_WT/Cre_neg") |> 
-            dplyr::select(MouseID, Sex, Cohort, Gx_cat2, AgeCat)) |> 
-            mutate(Gx = factor(Gx_cat2), Sex = factor(Sex), Cohort = factor(Cohort), AgeCat = factor(AgeCat))
+            bind_cols(dt |> 
+            dplyr::select(MouseID, Gx, Cohort, AgeCat)) |> 
+            mutate(Gx = factor(Gx), Cohort = factor(Cohort), AgeCat = factor(AgeCat))
               
   
   #Scree plot----
@@ -126,26 +125,28 @@ options(matprod = "internal")
   print(scree_plot)
 
 #Save the scree plot. Adjust file path as needed.
-ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/DLG4/All_Data/Figures/scree_plot_SPCA_Hets.png", 
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/scree_plot_SPCA.png", 
         plot = scree_plot, width = 7.5, height = 5, units = "in", dpi = 300)
 
 
-#Scatter plot of PC1 v PC2. There is only one test date so no faceting by timepoint needed.
-#Make one plot colored by sex, and another by strain. Adjust aesthetics as needed.
-  p1 <- dfpc |> filter(Gx_cat2 != "Unknown") |> ggplot(aes(x = PC1, y = PC2)) + 
-      geom_point(size = 2, aes(color = Cohort)) + # #,shape = Sex)
+#Scatter plot of PC1 v PC2. Adjust week labels to match data. These will be titles of facets.
+  week_labels <- c(`3` = "Week 3",`4` = "Week 4", `5` = "Week 5", `6` = "Week 6", 
+                  `7` = "Week 7", `8` = "Week 8", `9` = "Week 9", `10` = "Week 10" )
+
+  p1 <- dfpc |> ggplot(aes(x = PC1, y = PC2)) + 
+      geom_point(size = 2, aes(color = Gx)) + # #,shape = Tx)
       #stat_ellipse(geom = "polygon", aes(color = Gx), alpha = 0) + 
       scale_color_manual(values = colors)+
       #scale_color_jama()+
-      scale_shape_manual(values = shapes)+
+      #scale_shape_manual(values = shapes)+
       labs(x = paste0("PC1 (", round(pca.results$prop_expl_var$X[1], 2)*100, "%)"), 
             y = paste0("PC2 (", round(pca.results$prop_expl_var$X[2], 2)*100, "%)")) + 
-      #facet_wrap(. ~ Timepoint, labeller = labeller(Timepoint = week_labels), nrow = 1) +  
-      guides(color = guide_legend(title = "Cohort"), shape = guide_legend(title = "Sex"))+
+      facet_wrap(. ~ AgeCat, labeller = labeller(AgeCat = week_labels), nrow = 1) +  
+      guides(color = guide_legend(title = "Genotype"))+ #, shape = guide_legend(title = "Sex"))+
     theme_bw()  +  
-    theme(axis.text.x = element_text(size = 14), axis.text.y = element_text(size = 14), 
-          axis.title.x = element_text(size = 15), axis.title.y = element_text(size = 15),  
-          legend.text = element_text(size=14), legend.title = element_text(size=15), 
+    theme(axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12), 
+          axis.title.x = element_text(size = 14), axis.title.y = element_text(size = 14),  
+          legend.text = element_text(size=12), legend.title = element_text(size=14), 
           panel.grid.major = element_blank(), panel.grid.minor = element_blank()) 
       
   p1
@@ -171,10 +172,8 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/DLG4/All_Data/Figures/scree_
 #--------------------------------------------------------
 #Sparse PLS-DA on original variables. ------
  #Y <- dt |> pull(Grp) |> as.factor() #Grp is an interaction of two factors (e.g., Gx/Sex)
-  Y <- dt |> pull(Gx_cat2) |> as.factor()
-  Y2 <- dt |> filter(Gx_cat2 =="Dlg4_cass/Cre_neg" | Gx_cat2 == "Dlg4_WT/Cre_neg") |> 
-    pull(Gx_cat2) |> as.factor()
-  #Yshuff <- sample(Y, length(Y))
+  Y <- dt |> pull(Gx) |> as.factor()
+
 
 # Hyperparameter tuning for the sPLS-DA
 #tune.splsda is essentially asking: "what is the minimum number of variables I need 
@@ -187,8 +186,8 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/DLG4/All_Data/Figures/scree_
 #This is not ideal, but the mixOmics package does not have a straight-forward mechanism for
 #handling this situation (explored multiple options with Claude).
 
-tune.splsda <- tune.splsda(X2, Y2, 
-                          ncomp = 3,   #change this value until adding more comps does not improve BER
+tune.splsda <- tune.splsda(X, Y, 
+                          ncomp = 2,   #change this value until adding more comps does not improve BER
                           #validation = "loo", 
                           validation = "Mfold",
                           folds = 5, 
@@ -201,12 +200,12 @@ optimal.keepX <- tune.splsda$choice.keepX
 plot(tune.splsda)
 #--------------------------------------------------------
 #run the sPLS-DA analysis with the tuned variables.
-#res <- splsda(X, Y, ncomp = 2, keepX = optimal.keepX)
-res <- splsda(X2, Y2, ncomp = 3, keepX = optimal.keepX)
+res <- splsda(X, Y, ncomp = 2, keepX = optimal.keepX)
 
-dff <- res$X%*%res$loadings[[1]] |> bind_cols(dt |> filter(Gx_cat2 =="Dlg4_cass/Cre_neg" | Gx_cat2 == "Dlg4_WT/Cre_neg") |> 
-                                  dplyr::select(MouseID, Sex, Gx_cat2, AgeCat)) |> 
-        mutate(Gx = factor(Gx_cat2), Sex = factor(Sex), AgeCat = factor(AgeCat))
+
+dff <- res$X%*%res$loadings[[1]] |> bind_cols(dt |> 
+                    dplyr::select(MouseID, Gx, AgeCat, Cohort)) |> 
+        mutate(Gx = factor(Gx), Cohort = factor(Cohort), AgeCat = factor(AgeCat))
 
 #-----------------------------------------------------------
 #Run a cross-validation.
@@ -256,38 +255,38 @@ auc.res <- auroc(res, roc.comp = 1)
 
 #Make plots of the PLS-DA results.-------
   #Scatter plot of LD1 v LD2 by week
-age_labels <- c(`5` = "5 Weeks",`9` = "9 Weeks", `12` = "12 Weeks" )
+week_labels <- c(`3` = "Week 3",`4` = "Week 4", `5` = "Week 5", `6` = "Week 6", 
+                  `7` = "Week 7", `8` = "Week 8", `9` = "Week 9", `10` = "Week 10" )
   
 p3 <- dff |> ggplot(aes(x = comp1, y = comp2)) + 
-    geom_point(size = 2, aes(color = Gx, shape = Sex)) + 
+    geom_point(size = 2, aes(color = Gx)) + #, shape = Sex)) + 
     stat_ellipse(geom = "path", aes(color = Gx), alpha = 0.5, level = 0.95) + 
-    scale_color_manual(values = c("#DF8F44FF", "#00A1D5FF"  ))+
+    scale_color_manual(values = colors)+
     #scale_color_jama()+
-    scale_shape_manual(values = shapes)+
+    #scale_shape_manual(values = shapes)+
     #scale_linetype_manual(values = c("solid", "dashed"))+
     labs(x = latex2exp::TeX("$LD_\\1$"), y = latex2exp::TeX("$LD_\\2$")) + 
     theme_bw() + 
-    facet_wrap(. ~ AgeCat, labeller = labeller(AgeCat = age_labels), nrow = 1) + 
-    #facet_grid(vars(Sex), vars(Timepoint), labeller = labeller(Timepoint = week_labels), scales = "free") +   
+    facet_wrap(. ~ AgeCat, labeller = labeller(AgeCat = week_labels), nrow = 2) + 
     theme(panel.grid.major = element_blank(), # Remove major grid lines
           panel.grid.minor = element_blank(),  # Remove minor grid lines
           axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12), 
           axis.title.x = element_text(size = 14), strip.text = element_text(size = 14, face = "bold"),
           strip.background = element_rect(fill = "lightgray"),
           axis.title.y = element_text(size = 14), legend.text = element_text(size=10), 
-          legend.position = "right", legend.title = element_text(size=12)) + 
+          legend.position = "none", legend.title = element_text(size=12)) + 
     guides(color = guide_legend(title = "Genotype"),  shape = guide_legend(title = "Sex"))
   p3
 
 #Output the dataframe with the component scores for each sample.
 write.csv(
-  dff, "/Volumes/vkumar/kumarlab-new/Michelle Berger/FRDA/Aged_cohort/sPLSDA_component_scores.csv")  
+  dff, "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/sPLSDA_component_scores.csv")  
 
 #Save the scatter plot of LD1 v LD2 by week with legend. Adjust file path as needed.
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/FRDA/Aged_cohort/Figures/sPLSDA_scatter_ellipse.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/sPLSDA_scatter_2rows.png",
   plot = p3,
-  width = 7.5,
+  width = 6,
   height = 4,
   dpi = 300
 )  
@@ -296,7 +295,7 @@ ggsave(
  #Save all of the loading scores to a file
 LDA_loadings <- res$loadings[[1]] |> as.data.frame() |> rownames_to_column(var = "Feature") 
 write.csv(
-  LDA_loadings, "/Volumes/vkumar/kumarlab-new/Michelle Berger/FRDA/Aged_cohort/sPLSDA_loading_scores_all.csv")
+  LDA_loadings, "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/sPLSDA_loading_scores_all.csv")
 
 #Filter loading scores to keep only highest LD1 and LD2 scores
 LDA_loadings_high <- res$loadings[[1]] |> as.data.frame() |> rownames_to_column(var = "Feature") |> 
@@ -321,7 +320,7 @@ p6 <- LDA_loadings_high |> ggplot(aes(x = Feature, y = comp2)) +
 p6
 
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/Phase_1/Figures/sPLSDA_loadingLD1.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/sPLSDA_loadingLD1.png",
   plot = p5,
   width = 10,
   height = 3,
@@ -333,27 +332,26 @@ LDA_long <- LDA_loadings_high %>%
   pivot_longer(cols = starts_with("comp"),
                  names_to = "Component") %>% 
   mutate(Component = case_when(Component == "comp1" ~ "LD1", 
-                               Component == "comp2" ~ "LD2",
-                                      TRUE ~ "LD3"),  
+                               Component == "comp2" ~ "LD2"),  
          Feature = factor(Feature, levels = LDA_loadings_high$Feature))
 
  p7<- ggplot(LDA_long |> filter(Component=="LD1" | Component == "LD2"),
-                        aes(y = Component, x = Feature, fill = value)) +
+                        aes(x = Component, y = Feature, fill = value)) +
     geom_tile() +
     scale_fill_gradient2(low = "#440154", mid = "white", high = "#21918c", midpoint = 0) +
     theme_minimal() +
-    theme(axis.text.x = element_text(size = 6, angle = 90, hjust = 1, margin = margin(t = 5)),
+    theme(axis.text.x = element_text(size = 10, angle = 0, hjust = 1),
           axis.title.y = element_blank(), axis.title.x = element_blank(),
-          axis.text.y = element_text(size =10), legend.position = "right") +
+          axis.text.y = element_text(size =6, margin = margin(t = 5)), legend.position = "right") +
     labs(fill = "Loading")
           #x = "Feature",
           #y = "Component",
  p7
 
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/DLG4/All_Data/Figures/sPLSDA_loading_heatmap_wlegend_2groups.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/sPLSDA_loading_heatmap_wlegend_vert.png",
   plot = p7,
-  width = 5,
-  height = 10,
+  width = 4,
+  height = 4,
   dpi = 300)
 
