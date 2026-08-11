@@ -68,7 +68,7 @@ print(colnames(df_filtered_imputed))
   meta <- colnames(df_filtered_imputed)    
   meta <- meta[c(3:13)]
   features <- colnames(df_filtered_imputed)    
-  features <- features[c(14:103, 107, 115:387)] #Excluding thetas and Bird vars
+  features <- features[c(14:103, 107, 115:387)] #Excluding fecal boli thetas and Bird score vars
   
   #Combine only metadata and features columns. 
   dt <- df_filtered_imputed |> dplyr::select(any_of(c(meta, features)))
@@ -87,26 +87,24 @@ print(colnames(df_filtered_imputed))
   remove_features <- c(zero_var_features)
   X <- dt |> dplyr::select(setdiff(features, remove_features))  
     
-
-# If get an Error in `La.svd()`:
-# error code 1 from Lapack routine 'dgesdd' 
-#When running spca below, run this line first:
-options(matprod = "internal")
-
+#Run the sPCA. Set the number of retained components. Ideally, keep enough to account for ~90% of the variability
   pca.results <- mixOmics::spca(X, scale = TRUE, ncomp = 40) #this determines the number of PCs. look at scree to determine.
+ 
+#Extract the sPCA results and bind with metadata info.
   dfpc <- pca.results$X%*%pca.results$loadings[[1]] |> 
             bind_cols(dt |> 
             dplyr::select(MouseID, Gx, Cohort, AgeCat)) |> 
             mutate(Gx = factor(Gx), Cohort = factor(Cohort), AgeCat = factor(AgeCat))
               
   
-  #Scree plot----
+#Scree plot----
   #Extract the explained variance
   explained_var <- as.data.frame(pca.results[["prop_expl_var"]]) |> 
     rownames_to_column(var = "PC") |> 
     mutate(PC = str_remove(PC, "PC")) |> 
     mutate(PC = as.numeric(PC))  
-    
+  
+  #Print the scree plot with reference lines for explained variance.
   scree_plot <- ggplot(explained_var) +
     geom_line(aes(x= PC, y = cumsum(X), group = 1), color = "darkred", size = 1)+
     geom_point(aes(x= PC, y = cumsum(X), group = 1), color = "darkred", size = 2)+
@@ -128,30 +126,29 @@ options(matprod = "internal")
 ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/scree_plot_SPCA.png", 
         plot = scree_plot, width = 7.5, height = 5, units = "in", dpi = 300)
 
+#Scatter plots of PC from the sPCA analysis.----
 
 #Scatter plot of PC1 v PC2. Adjust week labels to match data. These will be titles of facets.
   week_labels <- c(`3` = "Week 3",`4` = "Week 4", `5` = "Week 5", `6` = "Week 6", 
                   `7` = "Week 7", `8` = "Week 8", `9` = "Week 9", `10` = "Week 10" )
 
   p1 <- dfpc |> ggplot(aes(x = PC1, y = PC2)) + 
-      geom_point(size = 2, aes(color = Gx)) + # #,shape = Tx)
-      #stat_ellipse(geom = "polygon", aes(color = Gx), alpha = 0) + 
+      geom_point(size = 2, aes(color = Gx)) + 
+      stat_ellipse(geom = "polygon", aes(color = Gx), alpha = 0) + 
       scale_color_manual(values = colors)+
-      #scale_color_jama()+
       #scale_shape_manual(values = shapes)+
       labs(x = paste0("PC1 (", round(pca.results$prop_expl_var$X[1], 2)*100, "%)"), 
             y = paste0("PC2 (", round(pca.results$prop_expl_var$X[2], 2)*100, "%)")) + 
       facet_wrap(. ~ AgeCat, labeller = labeller(AgeCat = week_labels), nrow = 1) +  
-      guides(color = guide_legend(title = "Genotype"))+ #, shape = guide_legend(title = "Sex"))+
+      guides(color = guide_legend(title = "Genotype"))+ 
     theme_bw()  +  
     theme(axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12), 
           axis.title.x = element_text(size = 14), axis.title.y = element_text(size = 14),  
           legend.text = element_text(size=12), legend.title = element_text(size=14), 
           panel.grid.major = element_blank(), panel.grid.minor = element_blank()) 
-      
   p1
  
-  #PCA Loadings
+  #PCA loading bar plots filtered for loadings > abs(0.03).
   pca_loadings <- pca.results$loadings[[1]] |> as.data.frame() |> rownames_to_column(var = "Feature") 
   p2 <- pca_loadings |>  filter(abs(PC1) > 0.03) %>% 
   ggplot(aes(x = Feature, y = PC1)) + 
