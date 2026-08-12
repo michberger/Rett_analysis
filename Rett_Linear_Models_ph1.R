@@ -50,7 +50,7 @@ fill <- c( "white", "grey90")
 
 
 #Linear mixed effects model with interaction and repeated-measures design. -----
-analysis <-lmer(aABC_mean ~ Gx * AgeCat + (1|MouseID), data = Rett_Phase_1)
+analysis <-lmer(Rearing_unsupported_bout_behavior_bin_sum_55 ~ Gx * AgeCat + (1|MouseID), data = Rett_Phase_1)
 summary(analysis)
 anova(analysis)
 
@@ -62,11 +62,11 @@ qqnorm(resid(analysis)); qqline(resid(analysis))
 isSingular(analysis)
 
 #Compare fit of model with interaction to one with main effects only
-analysis_main <- lmer(aABC_mean ~ Gx + AgeCat + (1|MouseID), data = Rett_Phase_1, REML = FALSE)
+analysis_main <- lmer(Freeze_time_secs_bin_sum_55 ~ Gx + AgeCat + (1|MouseID), data = Rett_Phase_1, REML = FALSE)
 summary(analysis_main)
 anova(analysis_main)
 
-anova(analysis_main, update(analysis, REML = FALSE))
+anova(analysis_main, analysis, REML = FALSE)
 
 
 #Gait models with body length and speed bin ----
@@ -95,7 +95,7 @@ colnames(gait_25) <- sub(".25.*", "", colnames(gait_25))
 gait_long <- rbind(gait_10, gait_15, gait_20, gait_25)
 
 #Linear mixed effects model with interaction and repeated-measures design.
-m1<- lmer(data = gait_long, Temporal_Symmetry ~ Gx * AgeCat + Body_Length + Speed_Bin + (1|MouseID),  na.action = na.exclude)
+m1<- lmer(data = gait_long, Stride_Length ~ Gx * AgeCat + Body_Length + Speed_Bin + (1|MouseID),  na.action = na.exclude)
 summary(m1)
 anova(m1)
 
@@ -107,7 +107,7 @@ qqnorm(resid(m1)); qqline(resid(m1))
 isSingular(m1)
 
 #Linear mixed effects model with no interaction and repeated-measures design.
-m2<- lmer(data = gait_long, Temporal_Symmetry ~ Gx + AgeCat  + Body_Length + Speed_Bin + (1|MouseID),  na.action = na.exclude)
+m2<- lmer(data = gait_long, Amplitude_Tail_Tip ~ Gx + AgeCat  + Body_Length + Speed_Bin + (1|MouseID),  na.action = na.exclude)
 summary(m2)
 anova(m2)
 
