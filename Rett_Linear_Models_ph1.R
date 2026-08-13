@@ -22,7 +22,7 @@ library(data.table)
 library(lmerTest)
 library(ggsci)
 
-#Import the complete, compiled Rett Phase 1 dataset.
+#1. Import the complete, compiled Rett Phase 1 dataset.----
 
 Rett_Phase_1 <- read.csv("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/RETT_p1_rev_final_nextflow_dataset_withthetas_bird_reordered.csv")
 
@@ -49,7 +49,7 @@ colors <-  c("navyblue","firebrick4" )
 fill <- c( "white", "grey90")
 
 
-#Linear mixed effects model with interaction and repeated-measures design. -----
+#2. Linear mixed effects model with interaction and repeated-measures design. -----
 analysis <-lmer(Rearing_unsupported_bout_behavior_bin_sum_55 ~ Gx * AgeCat + (1|MouseID), data = Rett_Phase_1)
 summary(analysis)
 anova(analysis)
@@ -69,7 +69,7 @@ anova(analysis_main)
 anova(analysis_main, analysis, REML = FALSE)
 
 
-#Gait models with body length and speed bin ----
+#3. Gait models with body length and speed bin ----
 
 #Make a long version of the gait data with a speed bin variable.
 gait_10 <- Rett_Phase_1 %>% select(MouseID, TestDate, Gx, Cohort, TestAge_wks, AgeCat, 
@@ -117,7 +117,7 @@ anova(m1, m2)
 
 ######Keep the analyses below???######-----
 
-#Model 3 from Sheppard et al: Phenotype ~ Bodylength + Genotype + Age + Speed_Bin + RE----
+#Model 3 from Sheppard et al: Phenotype ~ Bodylength + Genotype + Age + Speed_Bin + RE
 
 m3_AV <- lmer(data = gait_long, Angular_Velocity ~ Tx + age_wks  + Body_Length + Speed_Bin + (1|mID),  na.action = na.exclude)
 summary(m3_AV)
@@ -177,7 +177,7 @@ Eta_allm3 <- Eta_allm3 %>% rename("effect" = "Parameter")
 S_allm3<-left_join(S_allm3, Eta_allm3, by ="effect" )
 
 
-#Model 1 from Sheppard et al: Phenotype ~ Bodylength + Genotype + Age + RE (only 20 & 25 bins)----
+#Model 1 from Sheppard et al: Phenotype ~ Bodylength + Genotype + Age + RE (only 20 & 25 bins)
 gait_long2 <- gait_long %>% filter(Speed_Bin == 20 | Speed_Bin == 25)
 
 m1_AV <- lmer(data = gait_long2, Angular_Velocity ~ Tx + age_wks  + Body_Length + (1|mID),  na.action = na.exclude)
@@ -238,7 +238,7 @@ Eta_allm1 <- Eta_allm1 %>% rename("effect" = "Parameter")
 S_allm1<-left_join(S_allm1, Eta_allm1, by ="effect" )
 
 
-#Model 2 from Sheppard et al: Phenotype ~ Genotype + Age + Speed Bin + RE (all data)----
+#Model 2 from Sheppard et al: Phenotype ~ Genotype + Age + Speed Bin + RE (all data)
 
 m2_AV <- lmer(data = gait_long, Angular_Velocity ~ Tx + age_wks  + Speed_Bin + (1|mID),  na.action = na.exclude)
 summary(m2_AV)
@@ -297,7 +297,7 @@ Eta_allm2 <- Eta_allm2 %>% rename("effect" = "Parameter")
 #Combine all m2 results together
 S_allm2<-left_join(S_allm2, Eta_allm2, by ="effect" ) 
 
-#Output all model results into one table.----
+#Output all model results into one table.
 
 
 write_csv(do.call(rbind, mget(ls(pattern = "S_allm*"))), "/Users/bergem/Desktop/R_Projects/Rett/Data/Gait_models.csv")

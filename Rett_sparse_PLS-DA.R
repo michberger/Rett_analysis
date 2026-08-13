@@ -10,7 +10,7 @@ library(mixOmics)
 library(colorRamp2)
 library(ComplexHeatmap)
 
-#Import the complete, compiled Rett Phase 1 dataset.
+#1. Import the complete, compiled Rett Phase 1 dataset.----
 
 data <- read.csv("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/RETT_p1_rev_final_nextflow_dataset_withthetas_bird_reordered.csv")
 
@@ -37,7 +37,7 @@ colors <-  c("navyblue","firebrick4" )
 fill <- c( "white", "grey90")
 
 
-#Filter the dataframe to remove variables with too many NAs.----
+#2. Filter the dataframe to remove variables with too many NAs.----
   na_percent <- sapply(data, function(x) mean(is.na(x))) * 100
   
   # View NA percentages
@@ -52,7 +52,7 @@ fill <- c( "white", "grey90")
   #Keep only the filtered variables
   df_filtered <- data %>% dplyr::select(all_of(filtered_vars))
   
-  #Impute remaining NAs (e.g., with mean of each Gx/Sex group)
+  #Impute remaining NAs (e.g., with mean of each Gx group)
   df_filtered_imputed <- df_filtered %>% 
     #group_by(Grp) %>%
     group_by(Gx) %>% 
@@ -75,7 +75,7 @@ print(colnames(df_filtered_imputed))
 
 
 #-----------------------------------------------------------
-#Run Sparse PCA (Need X dataframe for sPLS-DA below)
+#3. Run Sparse PCA (Need X dataframe for sPLS-DA below)
   pca_recipe <- recipe(~ ., data = dt |> dplyr::select(all_of(features))) |> 
     step_nzv(all_predictors()) |> 
     step_normalize(all_predictors()) |> 
@@ -97,7 +97,7 @@ print(colnames(df_filtered_imputed))
             mutate(Gx = factor(Gx), Cohort = factor(Cohort), AgeCat = factor(AgeCat))
               
   
-#Scree plot----
+#3a. Scree plot----
   #Extract the explained variance
   explained_var <- as.data.frame(pca.results[["prop_expl_var"]]) |> 
     rownames_to_column(var = "PC") |> 
@@ -126,7 +126,7 @@ print(colnames(df_filtered_imputed))
 ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/scree_plot_SPCA.png", 
         plot = scree_plot, width = 7.5, height = 5, units = "in", dpi = 300)
 
-#Scatter plots of PC from the sPCA analysis.----
+#3b. Scatter plots of PC from the sPCA analysis.----
 
 #Scatter plot of PC1 v PC2. Adjust week labels to match data. These will be titles of facets.
   week_labels <- c(`3` = "Week 3",`4` = "Week 4", `5` = "Week 5", `6` = "Week 6", 
@@ -167,12 +167,12 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
   p3
 
 #--------------------------------------------------------
-#Sparse PLS-DA on original variables. ------
+#4. Sparse PLS-DA on original variables. ------
  #Y <- dt |> pull(Grp) |> as.factor() #Grp is an interaction of two factors (e.g., Gx/Sex)
   Y <- dt |> pull(Gx) |> as.factor()
 
 
-# Hyperparameter tuning for the sPLS-DA
+# 4a. Hyperparameter tuning for the sPLS-DA
 #tune.splsda is essentially asking: "what is the minimum number of variables I need 
 #to keep on each component to achieve optimal classification?" It's a guard against 
 #overfitting that is especially critical when you have far more variables than samples.
@@ -264,7 +264,7 @@ ggplot(ber.plot.df, aes(x = keepX, y = BER, color = comp)) +
   labs(title = "LOAO-tuned BER by component", x = "Number of variables (keepX)", y = "Balanced Error Rate") +
   theme_bw()
 #--------------------------------------------------------
-#run the sPLS-DA analysis with the tuned variables.
+#4b. run the sPLS-DA analysis with the tuned variables.
 res <- splsda(X, Y, ncomp = 2, keepX = optimal.keepX)
 
 
@@ -273,8 +273,9 @@ dff <- res$X%*%res$loadings[[1]] |> bind_cols(dt |>
         mutate(Gx = factor(Gx), Cohort = factor(Cohort), AgeCat = factor(AgeCat))
 
 #-----------------------------------------------------------
-#Run a cross-validation.
+#4c. Run a cross-validation.
 
+#Original - LOO 
 #perf() asks: does this model actually generalize, or is it just memorizing the training data?
 #It does this through repeated cross-validation:
 
@@ -294,6 +295,7 @@ dff <- res$X%*%res$loadings[[1]] |> bind_cols(dt |>
 
 #plot(perf.res)
 
+#Updated - LOAO
 #perf() asks: does this model actually generalize, or is it just memorizing the training data?
 #It does this through repeated cross-validation. Like tune.splsda, perf()'s validation = "Mfold"/
 #"loo" has no grouped-fold option, so it has the same LOAO leakage problem (an animal's samples
@@ -374,7 +376,7 @@ ggplot(perf.plot.df, aes(x = comp, y = BER, color = dist, group = dist)) +
 
 
 #----------------------------------------------------------------
-#Extract performance metrics to report alongside the plot.
+#5. Extract performance metrics to report alongside the plot.
 
 #Overall error rate and BER (balanced error rate) per component, per distance metric.
 perf.res$error.rate$overall
@@ -397,8 +399,8 @@ auc.res <- auroc(res, roc.comp = 1)
 
 #----------------------------------------------------------------
 
-#Make plots of the PLS-DA results.-------
-  #Scatter plot of LD1 v LD2 by week
+#6. Make plots of the PLS-DA results.-------
+  #Scatter plot of Comp1 v Comp2 by week
 week_labels <- c(`3` = "Week 3",`4` = "Week 4", `5` = "Week 5", `6` = "Week 6", 
                   `7` = "Week 7", `8` = "Week 8", `9` = "Week 9", `10` = "Week 10" )
   
@@ -421,7 +423,7 @@ p3 <- dff |> ggplot(aes(x = comp1, y = comp2)) +
     guides(color = guide_legend(title = "Genotype"))
   p3
 
-#Output the dataframe with the component scores for each sample.
+#Save the dataframe with the component scores for each sample.
 write.csv(
   dff, "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/sPLSDA_component_scores.csv")  
 
@@ -433,14 +435,13 @@ ggsave(
   height = 4,
   dpi = 300
 )  
- 
   
  #Save all of the loading scores to a file
 PLSDA_loadings <- res$loadings[[1]] |> as.data.frame() |> rownames_to_column(var = "Feature") 
 write.csv(
   PLSDA_loadings, "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/sPLSDA_loading_scores_all.csv")
 
-#Filter loading scores to keep only highest Comp1 and Comp2 scores
+#7. Filter loading scores to keep only highest Comp1 and Comp2 scores----
 PLSDA_loadings_high <- res$loadings[[1]] |> as.data.frame() |> rownames_to_column(var = "Feature") |> 
                     filter(abs(comp1) > 0.02 | (abs(comp2) > 0.02))
 PLSDA_loadings_high$Feature <- factor(PLSDA_loadings_high$Feature, levels = PLSDA_loadings_high$Feature)
@@ -470,7 +471,7 @@ ggsave(
   dpi = 300
 )  
 
-#Makes a heatmap of loading scores for Comp1 and Comp2 
+#8. Makes a heatmap of loading scores for Comp1 and Comp2 ----
 PLSDA_long <- PLSDA_loadings_high %>%
   pivot_longer(cols = starts_with("comp"),
                  names_to = "Component") %>% 
