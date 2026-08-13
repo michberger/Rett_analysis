@@ -81,11 +81,27 @@ loao_folds <- sapply(levels(animal), function(a) as.numeric(animal != a))
 
 #papply defaults to parallel::mclapply, which forks the R process -- not supported in
 #Positron/RStudio (or on Windows). A PSOCK cluster parallelizes work across the ~48 LOAO
-#animals across separate processes instead. Kept open for every parallel step below
-#(cv_mod1 tuning, mod2 BER tuning, and mod1's LOAO predictions), then closed once at the end.
+#animals across separate processes instead. Used by every parallel step below (cv_mod1
+#tuning, mod2 BER tuning, and mod1's LOAO predictions).
+#
+#ensure_cluster() (re)creates `cl` only if it doesn't exist yet or has gone stale -- e.g.
+#if you run these sections out of file order (rerunning an earlier block after a later
+#block already called stopCluster(cl)), a bare `cl <- makePSOCKcluster(...)` line would
+#get skipped/reused-when-dead and throw "invalid connection" on the next clusterExport.
+#Call this immediately before any clusterExport/parLapply step instead of assuming `cl`
+#is already live.
+ensure_cluster <- function(n_cores) {
+  alive <- exists('cl', envir = .GlobalEnv) && inherits(get('cl', envir = .GlobalEnv), 'cluster') &&
+    !inherits(try(parallel::clusterCall(get('cl', envir = .GlobalEnv), function() TRUE), silent = TRUE), 'try-error')
+  if (!alive) {
+    cl <<- parallel::makePSOCKcluster(n_cores)
+    parallel::clusterEvalQ(cl, library(mboost))
+  }
+  invisible(cl)
+}
+
 n_cores <- max(1, min(parallel::detectCores() - 1, ncol(loao_folds)))
-cl <- parallel::makePSOCKcluster(n_cores)
-parallel::clusterEvalQ(cl, library(mboost))
+ensure_cluster(n_cores)
 cv_papply <- function(X, FUN, ...) parallel::parLapply(cl, X, FUN, ...)
 
 #Fit once out to max_mstop; cvrisk walks the existing boosting path per fold rather than
@@ -121,6 +137,7 @@ ber <- function(truth, pred) {
 #refitting), so the response-type predictions needed later for the final confusion matrix
 #come out of this same pass and mod2 never needs to be refit a third time.
 ber_grid <- seq(20, max_mstop2, by = 20)
+ensure_cluster(n_cores)
 parallel::clusterExport(cl, varlist = c('form2', 'data', 'animal', 'ber_grid', 'max_mstop2'), envir = environment())
 
 fold_results2 <- parallel::parLapply(cl, levels(animal), function(a) {
@@ -150,22 +167,23 @@ for (res in fold_results2) {
 ber_curve <- apply(preds_grid, 2, function(p) ber(data$GxN, factor(p, levels = levels(data$GxN))))
 mstop2 <- as.integer(names(which.min(ber_curve)))
 plot(ber_grid, ber_curve, type = 'l', xlab = 'Number of boosting iterations',
-     ylab = 'LOAO balanced error rate (pooled across animals)', main = 'mod2: LOAO BER by mstop')
+     ylab = 'LOAO bal. error rate (pooled across animals)', main = 'mod2: LOAO BER by mstop')
 abline(v = mstop2, col = 'red', lty = 2) #this one should actually turn, unlike the likelihood curve
 #-----------------------------------------------------------------
 
-#Final Phase 1 models: fit on all Phase 1 data, at the LOAO-tuned mstop. These (not the
-#per-animal refits) are the models used later to apply the composite score to Phase 2.
+#Final Phase 1 models: fit on all Phase 1 data, at the LOAO-tuned mstop. ----
+# These (not the per-animal refits) are the models used later to apply the composite score to Phase 2.
 mod1 <- mod1_path[mstop1]
-#mod2 <- mod2_path[mstop2]
+mod2 <- mod2_path[mstop2]
 
 #mod2's LOAO predictions were already computed above for every grid point -- pull out the
 #column at the chosen mstop2 rather than refitting again.
-#data$gxn_pred_loao <- resp_grid[, as.character(mstop2)]
+data$gxn_pred_loao <- resp_grid[, as.character(mstop2)]
 
-#Leave-one-animal-out predictions for mod1: refit with each animal held out in turn, at
-#the already-tuned mstop1, in parallel across the same cluster.
-parallel::clusterExport(cl, varlist = c('form1', 'mstop1'), envir = environment())
+#Leave-one-animal-out predictions for mod1: refit with each animal held out in turn, ----
+# at the already-tuned mstop1, in parallel across the same cluster.
+ensure_cluster(n_cores)
+parallel::clusterExport(cl, varlist = c('form1', 'mstop1', 'data', 'animal'), envir = environment())
 fold_results1 <- parallel::parLapply(cl, levels(animal), function(a) {
   idx <- which(animal == a)
   fold_mod <- mboost(form1, data = data[-idx, ], family = Laplace(), baselearner = 'bols',
@@ -175,7 +193,7 @@ fold_results1 <- parallel::parLapply(cl, levels(animal), function(a) {
 data$sum_bird_pred_loao <- rep(NA_real_, nrow(data))
 for (res in fold_results1) data$sum_bird_pred_loao[res$idx] <- res$pred
 
-parallel::stopCluster(cl)
+try(parallel::stopCluster(cl), silent = TRUE) #tolerate an already-dead cluster if this section reruns
 
 #LOAO performance for the Bird Score model (mod1): honest RMSE/correlation, since this
 #model previously had no cross-validated performance metric reported at all.
@@ -183,7 +201,7 @@ cat("Phase 1 LOAO RMSE (Sum_Bird):", round(sqrt(mean((data$Sum_Bird - data$sum_b
     " | LOAO correlation:", round(cor(data$Sum_Bird, data$sum_bird_pred_loao), 3), "\n")
 
 #mod below can be mod1 or mod2
-mod <- mod1
+mod <- mod2
 coef <- lapply(coef(mod), function(x) x[[2]]) |> unlist() 
 names(coef) <- gsub('bols|[()&]', '', names(coef))
 coef <- coef[-1]
@@ -203,10 +221,10 @@ ggplot(df_coef2, aes(x = Feature, y = Coefficient)) +
   theme(axis.text.x = element_text(size = 8, angle = 90, hjust = 1, vjust = 0.5, margin = margin(t = 10)),
         axis.title.y = element_text(size = 12, hjust = 0.9),
         axis.title.x = element_blank()) + 
-  ggbreak::scale_y_break(c(-7, -93), scales = 1) + 
-  ggbreak::scale_y_break(c(7, 11), scales = 1)
+  ggbreak::scale_y_break(c(-10, -60), scales = 1) + 
+  ggbreak::scale_y_break(c(10, 60), scales = 1)
 
-ggsave("Phase_1_rev/Figures/Phase1rev_CompositeScore_featureCoefficients.png", width = 7.5, height = 5, dpi = 300)
+ggsave("Phase_1_rev/Figures/Phase1rev_CompositeScore_featureCoefficients_update.png", width = 7.5, height = 5, dpi = 300)
 
 #Plots the composite score densities for each genotype
 X <- data |> dplyr::select(all_of(features)) |> as.matrix()
@@ -268,7 +286,7 @@ ggplot(means_dftmp, aes(x = AgeCat, y = Mean, color = Gx, group = Gx)) +
 
 ggsave("Phase_1_rev/Figures/Phase1_Composite_Bird_byweek.png", width = 5, height = 2.5, dpi = 300)
 
-#Phase 1 confusion matrix (Leave-One-Animal-Out, not in-sample)----
+#Phase 1 confusion matrix for mod2 (Leave-One-Animal-Out, not in-sample)----
 # Build results dataframe from LOAO-held-out predictions (data$gxn_pred_loao), not
 # predict(mod2) on its own training data -- the latter would just report training accuracy.
 dfres_mod2 <- data.frame(
@@ -310,9 +328,9 @@ cvms::plot_confusion_matrix(
 ggsave("/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/Phase_1_rev/Figures/Phase1rev_ConfusionMatrix_LOAO.png",
               width = 3.5, height = 2, dpi = 300)
 
-
+#------------------------------------------------------------------------------
 #Apply model developed with Phase 1 data to Phase 2 data------
-data2 <- read_csv("/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/Phase_2_rev/RETT_p2_rev_final_nextflow_dataset_withthetas_bird_reordered.csv") |> 
+data2 <- read_csv("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/RETT_p2_rev_final_nextflow_dataset_withthetas_bird_reordered.csv") |> 
   rename("asymptote" = theta1, "slope" = theta2, "displacement" = theta3)
 
 # Clean feature names in data2 to match training data
@@ -362,7 +380,7 @@ eval_metrics <- cvms::evaluate(
 )
 
 ggplot(dfres, aes(x = sum_bird_pred, color = gxtx)) + 
-  geom_density(lwd = 1.1) + 
+  geom_density(lwd = 1.0) + 
   ggsci::scale_color_jama(name = "Genotype_Tx") + 
   labs(x = "Predicted Bird Score", y = "Density") + 
   theme_classic(base_size = 14) + 
@@ -424,7 +442,7 @@ p1_train<-dfres_all |> filter(Phase == "Phase1") |> filter(tx == "Untreated") |>
   geom_density(lwd = 0.8) +
   #ggsci::scale_color_jama(name = "Genotype") +
   scale_color_manual(values = c("firebrick4", "navyblue" ))+
-  labs(x = "Composite Index", y = "Density") +
+  labs(x = "Composite Score", y = "Density") +
   #theme_classic(base_size = 14) +
   theme_bw()+
   #guides(color=guide_legend(title="Genotype")) +
@@ -435,6 +453,7 @@ p1_train<-dfres_all |> filter(Phase == "Phase1") |> filter(tx == "Untreated") |>
   xlim(-2,6)+
   #expand_limits(y = 0) + 
   ggtitle("Phase 1 Untreated")
+print(p1_train)
 
 ggsave(
   filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/P1_training_density.png",
@@ -449,7 +468,7 @@ p2_test <- dfres_all |> filter(Phase == "Phase2") |> filter(tx == "Untreated") |
   geom_density(lwd = 0.8) +
   #ggsci::scale_color_jama(name = "Genotype") +
   scale_color_manual(values = c("firebrick4", "navyblue" ))+
-  labs(x = "Composite Index", y = "Density") +
+  labs(x = "Composite Score", y = "Density") +
   #theme_classic(base_size = 14) +
   theme_bw()+
   #guides(color=guide_legend(title="Genotype")) +
@@ -460,6 +479,7 @@ p2_test <- dfres_all |> filter(Phase == "Phase2") |> filter(tx == "Untreated") |
   xlim(-2,6)+
   #expand_limits(y = 0) + 
   ggtitle("Phase 2 Untreated")
+print(p2_test)
 
 ggsave(
   filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/P2_testing_density.png",
@@ -468,17 +488,18 @@ ggsave(
   height = 2,
   dpi = 300)
 
-dfres_all |> filter(Phase == "Phase2") |> filter(tx == "Treated") |>
+p2_treat <- dfres_all |> filter(Phase == "Phase2") |> filter(tx == "Treated") |>
   ggplot(aes(x = sum_bird_pred, color = gx)) +
   geom_density(lwd = 1.1) +
   #ggsci::scale_color_jama(name = "Genotype") +
   scale_color_manual(values = c("firebrick4", "navyblue" ))+
-  labs(x = "Composite Index", y = "Density") +
+  labs(x = "Composite Score", y = "Density") +
   theme_classic(base_size = 14) +
   guides(color=guide_legend(title="Genotype")) +
   #expand_limits(y = 0) + 
   xlim(-2,6)+
   ggtitle("Phase 2 Treated")
+print(p2_treat)
 
 p2_all<- dfres_all |> filter(Phase == "Phase2") |> 
   ggplot(aes(x = sum_bird_pred, color = gx, linetype = tx)) +
@@ -486,7 +507,7 @@ p2_all<- dfres_all |> filter(Phase == "Phase2") |>
   #ggsci::scale_color_jama(name = "Genotype") +
   scale_color_manual(values = c("firebrick4", "navyblue" ))+
   scale_linetype_manual(values = c("longdash","solid" ))+
-  labs(x = "Composite Index", y = "Density") +
+  labs(x = "Composite Score", y = "Density") +
   theme_bw() +
   guides(color = guide_legend(title = "Genotype", order = 1),
          linetype = guide_legend(title = "Treatment", order = 2))+
@@ -496,6 +517,7 @@ p2_all<- dfres_all |> filter(Phase == "Phase2") |>
   #expand_limits(y = 0) 
   xlim(-2,6)+
   ggtitle("Phase 2, Treated and Untreated")
+print(p2_all)
 
 ggsave(
   filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/P2_all_density.png",
@@ -525,7 +547,7 @@ dfres_all |>
 ggsave("Phase12_BirdScore_density_byGenotype_Tx.png", width = 6.23, height = 4)
 ggsave("Phase12_BirdScore_density_byGenotype_Tx.pdf", width = 7.7, height = 5.5)
 
-# Predict TxN for Phase 2 data (using only available features)
+# Predict GxN for Phase 2 data (using only available features)
 data2 <- data2 |> mutate(TxN = ifelse(gx == 'WT', 0, 1) |> as.factor())
 data2$TxN_pred <- predict(mod2, newdata = data.frame(data2), type = "class")
 
@@ -533,7 +555,7 @@ sum(as.numeric(data2$TxN_pred) == as.numeric(data2$TxN))/nrow(data2) #Overall Ac
 
 data2 <- data2 |> mutate(gx_pred = ifelse(TxN_pred == 0, 'WT', 'Hemi'))
 
-dfres <- data2 |> dplyr::select(mouse_id, test_week, gx, gx_pred, TxN, TxN_pred, tx) |> mutate(gxtx = paste(gx, tx, sep = "_"))
+dfres <- data2 |> dplyr::select(mouse_id, age_cat, gx, gx_pred, TxN, TxN_pred, tx) |> mutate(gxtx = paste(gx, tx, sep = "_"))
 
 # Calculate accuracy by treatment group
 accuracy_by_tx <- dfres |> group_by(tx) |> summarise(n = n(), correct = sum(gx == gx_pred), accuracy = correct/n)
@@ -552,7 +574,7 @@ eval_metrics |> print(width = Inf)
 
 # Plot confusion matrix
 eval_metrics <- cvms::evaluate(
-  data = dfres |> dplyr::filter(tx == "Control"), #make this Control or Test
+  data = dfres |> dplyr::filter(tx == "Untreated"), #make this Untreated or Treated
   target_col = "gx",
   prediction_cols = "gx_pred",
   type = "binomial"
@@ -573,7 +595,7 @@ cvms::plot_confusion_matrix(eval_metrics, add_sums = TRUE,
                             tile_border_size = 0.4,
                             tile_border_linetype = "solid") + 
   theme_minimal(base_size = 14) + 
-  labs(x = 'True Genotype', y = 'Predicted Genotype')
+  labs(x = 'True Genotype', y = 'Predicted Genotype', title = 'Untreated P2 mice')
 
 ggsave("Phase2_confusion_matrix_TxCtrl.png", width = 5, height = 5)
 
