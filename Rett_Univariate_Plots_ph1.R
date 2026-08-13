@@ -20,7 +20,7 @@ library(ggsci)
 
 
 
-#Import the complete, compiled Rett Phase 1 dataset.
+#1. Import the complete, compiled Rett Phase 1 dataset.
 
 Rett_Phase_1 <- read.csv("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/RETT_p1_rev_final_nextflow_dataset_withthetas_bird_reordered.csv")
 
@@ -47,7 +47,7 @@ my_theme <- theme(axis.text.x = element_text(size = 8), axis.text.y = element_te
 colors <-  c("navyblue","firebrick4" )
 fill <- c( "white", "grey90")
 
-#Survival over time----
+#2. Survival over time----
 Initial_counts <- Rett_Phase_1 %>%
   filter(AgeCat==3) %>% 
   group_by(Gx) %>%
@@ -81,7 +81,7 @@ ggsave(
   dpi = 300)
 
 
-#All Gait variables, Gx by age boxplots----
+#3a. All Gait variables, Gx by age boxplots----
 
 #Make a list of the gait variables.
 GaitCols <- colnames(Rett_Phase_1)    
@@ -109,7 +109,7 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
           gait_plots, width = 14, height = 10, units = "in", dpi = 300)
 
 
-#All Morphometric variables----
+#3b. All Morphometric variables----
 
 #Make a list of the morphometric variables.
 MorphCols <- colnames(Rett_Phase_1)    
@@ -135,7 +135,7 @@ morpho_plots <-gridExtra::marrangeGrob(plot_list, nrow=2, ncol=2)
 ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/Morphoplots_All.pdf",
           morpho_plots, width = 14, height = 10, units = "in", dpi = 300)
 
-#All F Boli variables----
+#3c. All F Boli variables----
 FBoliCols <- colnames(Rett_Phase_1)    
 FBoliCols <- FBoliCols[c(104:106)] 
 
@@ -160,7 +160,7 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
           morpho_plots, width = 14, height = 10, units = "in", dpi = 300)
 
 
-#All JABS features variables----
+#3d. All JABS features variables----
 #Break the JABS features into three groups by time bin for plotting.
 Features_20 <- Rett_Phase_1 %>% select(contains("bin_avg_20") | contains("bin_first_20") | contains("bin_sum_20") | contains("bin_last_20"))
 Features_20 <- Features_20[, order(colnames(Features_20))] 
@@ -195,7 +195,7 @@ feature_plots <-gridExtra::marrangeGrob(plot_list, nrow=2, ncol=2, top = NULL)
 ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/JABS_55_plots_All.pdf",
           feature_plots, width = 14, height = 10, units = "in", dpi = 300)
 
-#Bird scoring boxplots----
+#3e. Bird scoring boxplots----
 BirdCols <- colnames(Rett_Phase_1)    
 BirdCols <- BirdCols[c(108:114)] 
 
@@ -221,7 +221,7 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
           morpho_plots, width = 14, height = 10, units = "in", dpi = 300)
 
 
-#Boxplot of one variable of interest at a time.----
+#4. Boxplot of one variable of interest at a time.----
 #In the aes, change "y = " to the variable and adjust the y = label to the appropriate description.
 
 Boxplot <- ggplot(data = Rett_Phase_1, aes(x=AgeCat, y=Rearing_unsupported_bout_behavior_bin_sum_55,  color = Gx, fill = Gx))+
@@ -247,7 +247,8 @@ ggsave(
 
 
 
-# Plot mean and SD for each Bird Score variable by TestWeek and Genotype----
+#5a. Plot mean and SD for each Bird Score variable by TestWeek and Genotype----
+#Compile all plots into a multipanel figure.
 BirdCols <- colnames(Rett_Phase_1)    
 BirdCols <- BirdCols[c(108:114)] 
 
@@ -329,7 +330,7 @@ ggsave(
   dpi = 300
 )
 
-#Create and save a Bird Score mean +/- SD plot for one variable only-----
+#5b. Create and save a Bird Score mean +/- SD plot for one variable only-----
 One_Bird <- ggplot(data = summary_bird |> filter(Variable == "Sum_Bird"), 
               aes(x = AgeCat, y = Mean, color = Gx, group = Gx)) +
   geom_line(size = 1) +
@@ -357,7 +358,7 @@ ggsave(
   dpi = 300
 )
 
-#Bird consistency over time for each individual.----
+#6. Bird consistency over time for each individual.----
 Rett_Phase_1 %>% filter(Gx == "Hemi") %>% 
 ggplot(aes(x=AgeCat, y=Sum_Bird, group = MouseID, color = Gx))+ 
   geom_line(show.legend = FALSE)+
