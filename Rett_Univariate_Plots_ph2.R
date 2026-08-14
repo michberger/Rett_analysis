@@ -198,7 +198,7 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
 
 
 #One variable at a time, Gx by age boxplots.----
-plot <- ggplot(data = All_Rett_Data, aes(y = Distance_Traveled, x=AgeCat, color = Gx, fill = Tx))+
+plot <- ggplot(data = All_Rett_Data, aes(y = Weight, x=AgeCat, color = Gx, fill = Tx))+
     geom_boxplot(outlier.shape = NA)+
     geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.5)+
     scale_fill_manual(values=fill) +
@@ -300,29 +300,27 @@ bird_summary_data <- bird_summary_data %>%
                   mutate(AgeCat = case_when(Tx == "Treated" ~ AgeCat + 0.2,
                                                              TRUE ~ AgeCat))
 # Create a plot for each variable
+plot_list <- list()
 for(var in BirdCols) {
   # Filter data for the current variable
-  bird_summary_data <- bird_summary_data %>%
+  plot_data <- bird_summary_data %>%
     filter(Variable == var)
 
-  plot_list <- list() 
-  
   # Create the plots
- plot<- ggplot(bird_summary_data, aes(x = AgeCat, y = Mean, color = Gx, shape = Tx, linetype = Tx, group = Tx)) +
-    geom_line(size = 1) +
+ plot<- ggplot(plot_data, aes(x = AgeCat, y = Mean, color = Gx, shape = Tx, linetype = Tx)) +
+    geom_line(size = 0.8) +
     geom_point(size = 3) +
     geom_errorbar(aes(ymin = Mean - SD, ymax = Mean + SD), 
                   width = 0.2, 
                   alpha = 0.7) +
-    facet_wrap(facet_wrap("Gx")) +
+    facet_wrap(~Gx) +
     labs(
       title = paste("Mean ±SD of", var, "by Test Week"),
-      x = "Test Week",
+      x = "Age Category (weeks)",
       y = paste(var, "Score"),
       color = "Genotype",
       shape = "Treatment",
-      linetype = "Treatment"
-    ) +
+      linetype = "Treatment") +
     theme_bw() +
     theme(
       plot.title = element_text(hjust = 0.5, face = "bold", size = 14),
@@ -333,18 +331,17 @@ for(var in BirdCols) {
       strip.text = element_text(face = "bold", size = 11),
       strip.background = element_rect(fill = "lightgray"),
       panel.grid.major = element_blank(),
-      panel.grid.minor = element_blank()
-    ) +
+      panel.grid.minor = element_blank()) +
     scale_color_manual(values = colors)+
     scale_shape_manual(values = shapes)+
     scale_linetype_manual(values = lines)
  
  plot_list[[var]] <- plot
  print(plot)
-}
+
   # Save the plots
   ggsave(
-    filename = paste0("/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/Phase_2/Figures", var, "_plot.png"),
+    filename = paste0("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures", var, "_plot.png"),
     plot = plot,
     width = 4,
     height = 2,
@@ -352,12 +349,12 @@ for(var in BirdCols) {
   )
   
   print(paste("Plot saved for:", var))
-#}
+}
 
 #Create a combined plot with all variables
 
-combined_plot <- ggplot(summary_data %>% filter(Variable != "Sum_Bird"), 
-                        aes(x = TestWeek, y = Mean, color = Gx, shape = Tx, linetype = Tx, group = Tx)) +
+combined_plot <- ggplot(bird_summary_data %>% filter(Variable != "Sum_Bird"), 
+                        aes(x = AgeCat, y = Mean, color = Gx, shape = Tx, linetype = Tx, group = Tx)) +
   geom_line(size = 0.5) +
   geom_point(size = 2) +
   geom_errorbar(aes(ymin = Mean - SD, ymax = Mean + SD), 
@@ -368,8 +365,8 @@ combined_plot <- ggplot(summary_data %>% filter(Variable != "Sum_Bird"),
   scale_linetype_manual(values = lines)+
   facet_grid(Gx ~ Variable) +
   labs(
-    title = "Behavioral Scores by Test Week",
-    x = "Test Week",
+    title = "Behavioral Scores by Age",
+    x = "Age (weeks)",
     y = "Score (Mean ± SD)",
     color = "Genotype", shape = "Treatment", linetype = "Treatment"
   ) +
@@ -389,82 +386,14 @@ print(combined_plot)
 
 # Save the combined plot
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/Phase_2/Figures/All_Bird_Vars_Combined_plot.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/All_Bird_Vars_Combined_plot.png",
   plot = combined_plot,
   width = 12,
   height = 14,
   dpi = 300
 )
 
-
-#OLD: Plot mean Individual Bird vars by week. Change dataframe name and variable in summarize line ----
-WE_Summary <- All_Rett_Data %>%  mutate(Grp = interaction(Gx, Tx)) %>% 
-                    filter(!is.na(Sum_Bird)) %>% group_by(TestWeek, Grp, Gx, Tx) %>% 
-  dplyr::summarise(Mean = mean(Weight), SD = sd(Weight), SE = sd(Weight)/sqrt(n()), N = n())
-
-#For plots, change dataframe and y variable label
-weight <- ggplot(data = WE_Summary)+ 
-  geom_pointrange(aes(x=TestWeek, y=Mean, colour = Gx, shape = Tx, ymin = Mean - SD, ymax = Mean + SD), size = 0.7) +
-  geom_line(aes(x=TestWeek, y=Mean, group = Grp, color = Gx))+
-  scale_color_manual(values = c("darkblue","darkred" ))+
-  scale_shape_manual(values = c(16, 1))+
-  scale_x_discrete(breaks = seq(3,11,1))+
-  scale_y_continuous(breaks = seq(0,2,0.5))+
-  geom_hline(yintercept = 2)+
-  labs(x="Age Category (weeks)", color = "Genotype", shape = "Treatment", y = "Weight (g)" )+
-  theme_bw()+
-  my_theme
-
-print(c(breathing, condition, gait, hindlimb_clasp, mobility, tremor))
-
-#Plot of weight----
-ggplot(data = WE_Summary)+ 
-  geom_pointrange(aes(x=TestWeek, y=Mean, colour = Gx, shape = Tx, ymin = Mean - SD, ymax = Mean + SD), size = 0.7) +
-  geom_line(aes(x=TestWeek, y=Mean, group = Grp, color = Gx))+
-  scale_color_manual(values = c("darkblue","darkred" ))+
-  scale_shape_manual(values = c(16, 1))+
-  scale_x_discrete(breaks = seq(3,11,1))+
-  #scale_y_continuous(breaks = seq(0,2,0.5))+
-  #geom_hline(yintercept = 2)+
-  labs(x="Age Category (weeks)", color = "Genotype", shape = "Treatment", y = "Weight (g)" )+
-  theme_bw()+
-  my_theme
-
-#Boxplot of single variables.----
-ggplot(data = All_Rett_Data, aes(x=as.factor(AgeCat), y=Rearing_unsupported_bout_behavior_bin_sum_55, color = Gx, fill = Tx))+ 
-  geom_boxplot(outlier.shape = NA)+
-  geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.5)+
-  scale_fill_manual(values=fill) +
-  scale_color_manual(values = colors)+
-  facet_wrap("Gx") + 
-  #ylim(0, 600)+
-  labs(x="Age Category (weeks)", y = "Total Unsupp Rearing Bouts", color = "Genotype", fill = "Treatment")+
-  theme_bw()+
-  my_theme
-
-
-#Line and ribbon plot of single variables.----
-
-ggplot(data = All_Rett_Data, aes(x=as.numeric(TestWeek), y=Tremor, 
-                                 fill = Gx, color = Gx, shape = Tx, group = GxTx))+ 
-  stat_summary(fun.data = mean_se, geom = "ribbon", 
-               aes(ymin = after_stat(ymin), ymax = after_stat(ymax), 
-                   alpha = Tx), colour = NA, na.rm = TRUE)+   #alpha = 0.3,
-  stat_summary(fun = mean, geom = "line", aes(linetype = Tx, color = Gx), linewidth = 1.1) +
-  stat_summary(fun = mean, geom = "point",  size = 3) +
-  scale_color_manual(values = colors) +
-  scale_fill_manual(values = colors ) +
-  scale_alpha_manual(values = alphas) +
-  scale_shape_manual(values = shapes) +
-  scale_x_continuous(breaks = seq(from=4, to=11, by=1))+
-  scale_y_continuous(breaks = seq(from=0, to=2, by=0.5))+
-  geom_hline(yintercept = 2)+
-  guides(fill = "none", alpha = "none")+
-  labs(x="Age Category (weeks)",  y="Tremor", color = "Genotype", 
-       shape = "Treatment",  linetype = "Treatment") +
-  theme_bw()+
-  my_theme
-
+##Still need to check items below###
 ##Correlation matrix of all variables. Update for P2 data----
 variables <- colnames(All_Rett_Data)
 
