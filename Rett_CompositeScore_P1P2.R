@@ -112,7 +112,6 @@ cv_mod1 <- cvrisk(mod1_path, folds = loao_folds, grid = 1:max_mstop, papply = cv
 mstop1 <- mstop(cv_mod1)
 plot(cv_mod1); abline(v = mstop1, col = 'red', lty = 2) #check the minimum isn't at the grid edge
 
-#---------- skipping mod 2 for now. This is a mess.-----------------------------
 #mod2's LOAO negative-log-likelihood curve has no interior minimum even out to
 #max_mstop = 4000 (still slowly declining, never turns back up) -- a symptom of
 #(near-)separation, plausible with 400+ correlated features on ~48 animals: predicted
@@ -201,7 +200,7 @@ cat("Phase 1 LOAO RMSE (Sum_Bird):", round(sqrt(mean((data$Sum_Bird - data$sum_b
     " | LOAO correlation:", round(cor(data$Sum_Bird, data$sum_bird_pred_loao), 3), "\n")
 
 #mod below can be mod1 or mod2
-mod <- mod2
+mod <- mod1
 coef <- lapply(coef(mod), function(x) x[[2]]) |> unlist() 
 names(coef) <- gsub('bols|[()&]', '', names(coef))
 coef <- coef[-1]
@@ -322,11 +321,11 @@ cvms::plot_confusion_matrix(
   tile_border_size     = 0.4,
   tile_border_linetype = "solid"
 ) +
-  theme_minimal(base_size = 14) +
+  theme_minimal(base_size = 12) +
   labs(x = "True Genotype", y = "Predicted Genotype")
 
-ggsave("/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/Phase_1_rev/Figures/Phase1rev_ConfusionMatrix_LOAO.png",
-              width = 3.5, height = 2, dpi = 300)
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/Phase1rev_ConfusionMatrix_LOAO.png",
+              width = 4, height = 4, dpi = 300)
 
 #------------------------------------------------------------------------------
 #Apply model developed with Phase 1 data to Phase 2 data------
@@ -391,7 +390,7 @@ ggsave("Phase_2/Figures/Phase2_BirdScore_density_byGenotypeTx.png", width = 6.23
 
 
 dfres_phase1 <- dftmp_old |> rename(mouse_id = mID, sum_bird = Sum_Bird, test_week = AgeCat, gx = Gx, sum_bird_pred = score) |> 
-  mutate(tx = 'Control', gxtx = paste0(gx, "_Control"))
+  mutate(tx = 'Untreated', gxtx = paste0(gx, "_Untreated"))
 dfres_phase1 <- dfres_phase1 |> mutate(Phase = 'Phase1')
 dfres <- dfres |> mutate(Phase = 'Phase2')
 dfres_all <- bind_rows(dfres_phase1, dfres)
@@ -434,8 +433,8 @@ ggsave("Phase12_BirdScore_density_byGenotypeTx.png", width = 6.23, height = 4)
 #Does it also capture Phase 2 genotype differences?
 
 #Change treatment labels before figure
-dfres_all$tx <- replace(dfres_all$tx, dfres_all$tx == "Control", "Untreated")
-dfres_all$tx <- replace(dfres_all$tx, dfres_all$tx == "Test", "Treated")
+#dfres_all$tx <- replace(dfres_all$tx, dfres_all$tx == "Control", "Untreated")
+#dfres_all$tx <- replace(dfres_all$tx, dfres_all$tx == "Test", "Treated")
 
 p1_train<-dfres_all |> filter(Phase == "Phase1") |> filter(tx == "Untreated") |>
   ggplot(aes(x = sum_bird_pred, color = gx)) +
@@ -456,9 +455,9 @@ p1_train<-dfres_all |> filter(Phase == "Phase1") |> filter(tx == "Untreated") |>
 print(p1_train)
 
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/P1_training_density.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/P1_training_density.png",
   plot = p1_train,
-  width = 3,
+  width = 2.5,
   height = 2,
   dpi = 300
 )  
@@ -482,9 +481,9 @@ p2_test <- dfres_all |> filter(Phase == "Phase2") |> filter(tx == "Untreated") |
 print(p2_test)
 
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/P2_testing_density.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/P2_testing_density.png",
   plot = p2_test,
-  width = 3,
+  width = 2.5,
   height = 2,
   dpi = 300)
 
@@ -513,17 +512,17 @@ p2_all<- dfres_all |> filter(Phase == "Phase2") |>
          linetype = guide_legend(title = "Treatment", order = 2))+
   theme(title = element_text(size = 12), axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12), 
           axis.title.x = element_text(size = 14), axis.title.y = element_text(size = 14), 
-          panel.grid.major = element_blank(), panel.grid.minor = element_blank(), legend.position = "none") +
+          panel.grid.major = element_blank(), panel.grid.minor = element_blank(), legend.position = "right") +
   #expand_limits(y = 0) 
   xlim(-2,6)+
   ggtitle("Phase 2, Treated and Untreated")
 print(p2_all)
 
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/P2_all_density.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/P2_all_density.png",
   plot = p2_all,
-  width = 4.5,
-  height = 3,
+  width = 5,
+  height = 4,
   dpi = 300)
 
 dfres_all |>
@@ -594,9 +593,9 @@ cvms::plot_confusion_matrix(eval_metrics, add_sums = TRUE,
                             tile_border_color = "gray",
                             tile_border_size = 0.4,
                             tile_border_linetype = "solid") + 
-  theme_minimal(base_size = 14) + 
+  theme_minimal(base_size = 12) + 
   labs(x = 'True Genotype', y = 'Predicted Genotype', title = 'Untreated P2 mice')
 
-ggsave("Phase2_confusion_matrix_TxCtrl.png", width = 5, height = 5)
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase2_confusion_matrix_TxUntreat.png", width = 4, height = 4)
 
 
