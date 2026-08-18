@@ -1,40 +1,27 @@
 library(ggplot2)
 library(tidyverse)
-library(nlme)
 library(lme4)
-library(devtools)
-library(patchwork)
 library(lubridate)
-library(viridis)
-library(rstatix)
 library(colorRamp2)
 library(circlize)
 library(grid)
 library(ComplexHeatmap)
-library(corrplot)
-library(Hmisc)
-library(janitor)
-library(data.table)
-library(ggsci)
 library(lmerTest)
 
 
-
-#Import the complete compiled dataset generated with cfinal_dataframe_QC_3.R with thetas if available
+#Import the complete, compiled Rett Phase 2 dataset.----
 
 All_Rett_Data <- read.csv("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/RETT_p2_rev_final_nextflow_dataset_withthetas_bird_reordered.csv")
 
-
-
 #PLOTTING----
-my_theme <- theme(axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12),
-                  axis.title.x = element_text(size = 14), axis.title.y = element_text(size = 12),
-                  title = element_text(size = 9),
+my_theme <- theme(axis.text.x = element_text(size = 8), axis.text.y = element_text(size = 8),
+                  axis.title.x = element_text(size = 9), axis.title.y = element_text(size = 12),
+                  title = element_text(size = 8),
                   legend.title = element_text(size=14), legend.text = element_text(size=12),
                   strip.text = element_text(size = 10), panel.grid.major = element_blank(),
-                  panel.grid.minor = element_blank())
+                  panel.grid.minor = element_blank(), legend.position = "right")
 colors <-  c("navyblue","firebrick4" )
-fill <- c( "white", "grey80")
+fill <- c( "white", "grey90")
 alphas <- c(0.4, 0.1)
 shapes <- c(16, 1)
 lines <- c("dashed", "solid")
@@ -198,19 +185,23 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
 
 
 #One variable at a time, Gx by age boxplots.----
-plot <- ggplot(data = All_Rett_Data, aes(y = Weight, x=AgeCat, color = Gx, fill = Tx))+
-    geom_boxplot(outlier.shape = NA)+
-    geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.5)+
+plot <- ggplot(data = All_Rett_Data, aes(y = Rearing_unsupported_bout_behavior_bin_sum_55, x=AgeCat, color = Gx, fill = Tx))+
+    geom_boxplot(outlier.size = 1)+ #(outlier.shape = NA)+
+    #geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.5, size = 1)+
     scale_fill_manual(values=fill) +
     scale_color_manual(values=colors)+
+    #scale_y_continuous(limits = c(0,500))+
     facet_wrap("Gx") +
-    labs(x="Age Category (weeks)",  color = "Genotype", fill = "Treatment")+
+    labs(x="Age Category (weeks)", y = " ", 
+          title = "Unsupp. Rearing (bouts)",
+          color = "Genotype", fill = "Treatment")+
     guides(color = "none")+
     theme_bw()+
     my_theme
 print(plot)
 
-ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/Distance_traveled.png", plot, height = 4, width = 5)
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/Rearing_Unsupp55_nodots.png", 
+  plot, height = 2, width = 3)
 
 
 #Bird scoring boxplots----
@@ -628,94 +619,4 @@ ggsave(
 
 
 
-#Gait Models----
-#For gait vars that are normally binned by speed, turn speed into a numeric variable to include in models.
-gait_10 <- All_Rett_Data %>% select(MouseID, Gx, Tx, TestDate, TestAge_wks:Speed.Variance, ends_with(".10")) %>% 
-  mutate(Speed.bin = 10, .after = TestWeek)
-colnames(gait_10) <- sub(".10.*", "", colnames(gait_10))
 
-gait_15 <- All_Rett_Data %>% select(MouseID, Gx, Tx, TestDate, TestAge_wks:Speed.Variance, ends_with(".15")) %>% 
-  mutate(Speed.bin = 15, .after = TestWeek)
-colnames(gait_15) <- sub(".15.*", "", colnames(gait_15))
-
-gait_20 <- All_Rett_Data %>% select(MouseID, Gx, Tx, TestDate, TestAge_wks:Speed.Variance, ends_with(".20")) %>% 
-  mutate(Speed.bin = 20, .after = TestWeek)
-colnames(gait_20) <- sub(".20.*", "", colnames(gait_20))
-
-gait_25 <- All_Rett_Data %>% select(MouseID, Gx, Tx, TestDate, TestAge_wks:Speed.Variance, ends_with(".25")) %>% 
-  mutate(Speed.bin = 25, .after = TestWeek)
-colnames(gait_25) <- sub(".25.*", "", colnames(gait_25))
-
-gait_long <- rbind(gait_10, gait_15, gait_20, gait_25)
-
-
-#Model 3 from Sheppard et al: Phenotype ~ Bodylength + Genotype + Age + Speed_Bin + RE
-
-model5 <- lmer(data = gait_long, Amplitude.Tail.Tip ~ Gx * Tx * TestAge_wks  + Body.Length + Speed.bin + (1|MouseID),  na.action = na.exclude)
-summary(model5)
-anova(model5)
-
-model6 <- lmer(data = gait_long, Amplitude.Tail.Tip ~ Gx  * TestAge_wks + Tx + Body.Length + Speed.bin + (1|MouseID),  na.action = na.exclude)
-summary(model6)
-anova(model6)
-
-model7 <- lmer(data = gait_long, Amplitude.Tail.Tip ~ Gx  * Tx + TestAge_wks + Body.Length + Speed.bin + (1|MouseID),  na.action = na.exclude)
-summary(model7)
-anova(model7)
-
-model8 <- lmer(data = gait_long, Amplitude.Tail.Tip ~ Gx + Tx + TestAge_wks  + Body.Length + Speed.bin + (1|MouseID),  na.action = na.exclude)
-summary(model8)
-anova(model8)
-
-#Compare models
-anova (model5, model6, model7, model8)
-
-
-#For gait vars not binned by speed. Compare fit of full factor model with removed interaction terms. Look at AIC.
-model1 <- lmer(data = All_Rett_Data, Speed ~ Gx * Tx * TestAge_wks  + Body.Length + (1|MouseID),  na.action = na.exclude)
-summary(model1)
-anova(model1)
-
-model2 <- lmer(data = All_Rett_Data, Distance.Traveled ~ Gx * Tx + TestAge_wks  + Body.Length + (1|MouseID),  na.action = na.exclude)
-summary(model2)
-anova(model2)
-
-model3 <- lmer(data = All_Rett_Data, Distance.Traveled ~ Gx * TestAge_wks + Tx  + Body.Length + (1|MouseID),  na.action = na.exclude)
-summary(model3)
-anova(model3)
-
-model4 <- lmer(data = All_Rett_Data, Distance.Traveled ~ Gx + Tx + TestAge_wks  + Body.Length + (1|MouseID),  na.action = na.exclude)
-summary(model4)
-anova(model4)
-
-#Nested model set looking at Gx*TX interaction
-anova(model1, model2, model4)
-#Nested model set looking at Gx*Age interaction
-anova(model1, model3, model4)
-#All models
-anova(model1, model2, model3, model4)
-
-SP <- lmer(data = All_Rett_Data, Speed ~ Gx * Tx + TestWeek  + Body.Length + (1|MouseID),  na.action = na.exclude)
-summary(SP)
-anova(SP)
-
-
-#Other linear models----
-model1 <- lmer(data = All_Rett_Data, theta1 ~ Gx * Tx * TestAge_wks + (1|MouseID),  na.action = na.exclude)
-summary(model1)
-anova(model1)
-
-model2 <- lmer(data = All_Rett_Data, theta1 ~ Gx * Tx + TestAge_wks +  (1|MouseID),  na.action = na.exclude)
-summary(model2)
-anova(model2)
-
-model3 <- lmer(data = All_Rett_Data, theta1 ~ Gx * TestAge_wks + Tx  + (1|MouseID),  na.action = na.exclude)
-summary(model3)
-anova(model3)
-
-model4 <- lmer(data = All_Rett_Data, theta1 ~ Gx + Tx + TestAge_wks + (1|MouseID),  na.action = na.exclude)
-summary(model4)
-anova(model4)
-
-#Compare models
-anova (model1, model2, model3, model4)
