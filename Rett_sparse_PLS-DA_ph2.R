@@ -59,16 +59,14 @@ lines <- c("dashed", "solid")
     mutate(across(where(is.numeric), ~ ifelse(is.na(.), mean(., na.rm = TRUE), .))) %>% 
     ungroup()
 
-  
-  
 print(colnames(df_filtered_imputed)) 
 
 
 #Isolate metadata info and features. Change column locations to match your data.
   meta <- colnames(df_filtered_imputed)    
-  meta <- meta[c(3:12)]
+  meta <- meta[c(3:13)]
   features <- colnames(df_filtered_imputed)    
-  features <- features[c(13:102, 106, 114:380)] #Excluding fecal boli thetas and Bird score vars
+  features <- features[c(14:103, 107, 115:381)] #Excluding fecal boli thetas and Bird score vars
   
   #Combine only metadata and features columns. 
   dt <- df_filtered_imputed |> dplyr::select(any_of(c(meta, features)))
@@ -85,15 +83,17 @@ print(colnames(df_filtered_imputed))
   
  #remove zero variance features
   remove_features <- c(zero_var_features)
-  #X <- dt |> dplyr::select(setdiff(features, remove_features))
-  X2 <- dt |> filter(Gx == "Hemi") |> dplyr::select(setdiff(features, remove_features))
+ 
+#Use X for all data, X2 if running a model on subset of the data
+ #X <- dt |> dplyr::select(setdiff(features, remove_features))
+  X2 <- dt |> filter(Gx == "WT") |> dplyr::select(setdiff(features, remove_features))
     
 #Run the sPCA. Set the number of retained components. Ideally, keep enough to account for ~90% of the variability
   pca.results <- mixOmics::spca(X2, scale = TRUE, ncomp = 40) #this determines the number of PCs. look at scree to determine.
  
 #Extract the sPCA results and bind with metadata info.
   dfpc <- pca.results$X%*%pca.results$loadings[[1]] |> 
-            bind_cols(dt |> filter(Gx == "Hemi")) |> 
+            bind_cols(dt |> filter(Gx == "WT")) |> #Change group here
             dplyr::select(MouseID, Gx, Tx, AgeCat, PC1:PC40) |> 
             mutate(Gx = factor(Gx), Tx = factor(Tx), 
                   AgeCat = factor(AgeCat))
@@ -125,7 +125,7 @@ print(colnames(df_filtered_imputed))
   print(scree_plot)
 
 #Save the scree plot. Adjust file path as needed.
-ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/scree_plot_SPCA_Hemi.png", 
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/scree_plot_SPCA_WT.png", 
         plot = scree_plot, width = 7.5, height = 5, units = "in", dpi = 300)
 
 #3b. Scatter plots of PC from the sPCA analysis.----
@@ -137,7 +137,8 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
   p1 <- dfpc |> ggplot(aes(x = PC1, y = PC2)) + 
       geom_point(size = 2, aes(shape = Tx, color = Gx)) + 
       stat_ellipse(geom = "polygon", aes(linetype = Tx), alpha = 0) + 
-      scale_color_manual(values = "firebrick4")+
+      #scale_color_manual(values = "firebrick4")+ #for hemi plot
+      scale_color_manual(values = "navyblue")+ #for WT plot
       scale_linetype_manual(values = lines)+
       scale_shape_manual(values = shapes)+
       labs(x = paste0("PC1 (", round(pca.results$prop_expl_var$X[1], 2)*100, "%)"), 
@@ -171,9 +172,9 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
 
 #--------------------------------------------------------
 #4. Sparse PLS-DA on original variables. ------
- #Y <- dt |> pull(Grp) |> as.factor() #Grp is an interaction of two factors (e.g., Gx/Sex)
+  #Y <- dt |> pull(Grp) |> as.factor() #Grp is an interaction of two factors (e.g., Gx/Sex)
   #Y <- dt |> pull(Gx) |> as.factor()
-  Y2 <- dt |> filter(Gx == "Hemi") |> pull(Tx) |> as.factor()
+  Y2 <- dt |> filter(Gx == "WT") |> pull(Tx) |> as.factor()
 
 
 # 4a. Hyperparameter tuning for the sPLS-DA
@@ -209,7 +210,7 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
 #with no repeats needed since LOAO folds aren't random.
 
 #Extract mouseID values
-animal <- dt |> filter(Gx == "Hemi") |> pull(MouseID) |> as.factor()
+animal <- dt |> filter(Gx == "WT") |> pull(MouseID) |> as.factor()
 
 #Balanced Error Rate: average, across classes, of the misclassification rate within that class.
 ber <- function(truth, pred) {
@@ -221,9 +222,7 @@ ber <- function(truth, pred) {
 
 #Set up a function for Leave One Animal Out parameter tuning.
 tune.splsda.loao <- function(X, Y, animal, ncomp, test.keepX, dist = "max.dist") {
-  #Y <- droplevels(as.factor(Y)) #Y2 was filtered to 2 of Gx_cat2's 5 levels, but as.factor()
-                                #on an already-factor column keeps the unused levels, which
-                                #breaks BER (0-count classes) and the model fit -- drop them here.
+  
   chosen.keepX <- integer(0)
   ber.by.comp <- vector("list", ncomp)
   for (comp in seq_len(ncomp)) {
@@ -251,7 +250,7 @@ tune.splsda.loao <- function(X, Y, animal, ncomp, test.keepX, dist = "max.dist")
 }
 
 #Run the hyperparameter tuning to find the number of retained components that give the lowest error rate.
-tune.splsda <- tune.splsda.loao(X2, Y2, animal,
+tune.splsda <- tune.splsda.loao(X2, Y2, animal, #change to X and Y if running on complete dataset
                           ncomp = 2,   #change this value until adding more comps does not improve BER
                           dist = "max.dist",
                           test.keepX = c(5, 10, 20, 30, 40, 50, 75, 100, 150, 200, 250)
@@ -263,6 +262,7 @@ ber.plot.df <- bind_rows(lapply(seq_along(tune.splsda$error.rate), function(i) {
   tibble(comp = paste0("comp", i), keepX = as.integer(names(tune.splsda$error.rate[[i]])),
         BER = tune.splsda$error.rate[[i]])
 }))
+
 ggplot(ber.plot.df, aes(x = keepX, y = BER, color = comp)) +
   geom_line() + geom_point() +
   labs(title = "LOAO-tuned BER by component", x = "Number of variables (keepX)", y = "Balanced Error Rate") +
@@ -272,7 +272,7 @@ ggplot(ber.plot.df, aes(x = keepX, y = BER, color = comp)) +
 res <- splsda(X2, Y2, ncomp = 2, keepX = optimal.keepX)
 
 
-dff <- res$X%*%res$loadings[[1]] |> bind_cols(dt |> filter(Gx == "Hemi") |>
+dff <- res$X%*%res$loadings[[1]] |> bind_cols(dt |> filter(Gx == "WT") |>
                     dplyr::select(MouseID, Gx, Tx, AgeCat)) |> 
         mutate(Gx = factor(Gx), Tx = factor(Tx), AgeCat = factor(AgeCat))
 
@@ -386,17 +386,9 @@ ggplot(perf.plot.df, aes(x = comp, y = BER, color = dist, group = dist)) +
 perf.res$error.rate$overall
 perf.res$error.rate$BER
 
-#Optimal number of components (minimizes error) per distance metric -
-#use this to justify the ncomp chosen for the final model.
-perf.res$choice.ncomp
-
 #Per-class error rates - check whether the model is systematically worse
 #at classifying one group (e.g. a minority class).
 perf.res$error.rate.class
-
-#Stability of selected features across CV folds/repeats, per component.
-#A variable selected in most folds is more trustworthy than one selected rarely.
-perf.res$features$stable
 
 #AUC per component (optional, supplementary to error rate/BER).
 auc.res <- auroc(res, roc.comp = 1)
@@ -411,7 +403,8 @@ week_labels <- c(`11` = "Week 11",`4` = "Week 4", `5` = "Week 5", `6` = "Week 6"
 p3 <- dff |> ggplot(aes(x = comp1, y = comp2)) + 
     geom_point(size = 1, aes(shape = Tx, color = Gx)) + 
     stat_ellipse(geom = "path", aes(linetype = Tx, color = Gx), alpha = 0.5, level = 0.95) + 
-    scale_color_manual(values = "firebrick4")+
+    #scale_color_manual(values = "firebrick4")+ #for Hemi
+    scale_color_manual(values = "navy")+ #for WT
     scale_linetype_manual(values = lines)+
     scale_shape_manual(values = shapes)+
     labs(x = latex2exp::TeX("$Comp_\\1$"), y = latex2exp::TeX("$Comp_\\2$")) + 
@@ -430,7 +423,7 @@ p3 <- dff |> ggplot(aes(x = comp1, y = comp2)) +
 
 #Save the scatter plot of Comp1 v Comp2 by week with legend. Adjust file path as needed.
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/sPLSDA_scatter_1row_hemi.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/sPLSDA_scatter_1row_Hemi.png",
   plot = p3,
   width = 7.5,
   height = 2,
@@ -442,7 +435,6 @@ write.csv(
   dff, "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/sPLSDA_component_scores.csv")  
 
   
-  
  #Save all of the loading scores to a file
 PLSDA_loadings <- res$loadings[[1]] |> as.data.frame() |> rownames_to_column(var = "Feature") 
 write.csv(
@@ -450,7 +442,7 @@ write.csv(
 
 #7. Filter loading scores to keep only highest Comp1 and Comp2 scores----
 PLSDA_loadings_high <- res$loadings[[1]] |> as.data.frame() |> rownames_to_column(var = "Feature") |> 
-                    filter(abs(comp1) > 0.02 | (abs(comp2) > 0.02))
+                    filter(abs(comp1) > 0.00) # | (abs(comp2) > 0.02))
 PLSDA_loadings_high$Feature <- factor(PLSDA_loadings_high$Feature, levels = PLSDA_loadings_high$Feature)
 
  #Bar plots of PLS-DA Loading scores
@@ -486,12 +478,12 @@ PLSDA_long <- PLSDA_loadings_high %>%
                                Component == "comp2" ~ "Comp2"),  
          Feature = factor(Feature, levels = PLSDA_loadings_high$Feature))
 
- p7<- ggplot(PLSDA_long |> filter(Component=="Comp1"),  # | Component == "Comp2"),
+ p7<- ggplot(PLSDA_long |> filter(Component=="Comp1"), # | Component == "Comp2"),
                         aes(x = Component, y = Feature, fill = value)) +
     geom_tile() +
     scale_fill_gradient2(low = "#440154", mid = "white", high = "#21918c", midpoint = 0) +
     theme_minimal() +
-    theme(axis.text.x = element_text(size = 9, angle = 90, hjust = 0.5),
+    theme(axis.text.x = element_text(size = 9, angle = 90, hjust = 1),
           axis.title.y = element_blank(), axis.title.x = element_blank(),
           axis.text.y = element_text(size =6, margin = margin(t = 5)), legend.position = "right") +
     labs(fill = "Loading")
@@ -500,9 +492,9 @@ PLSDA_long <- PLSDA_loadings_high %>%
  p7
 
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/sPLSDA_loading_heatmap_wlegend_vert.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/sPLSDA_loading_heatmap_WT_vert.png",
   plot = p7,
   width = 4,
-  height = 4,
+  height = 6,
   dpi = 300)
 
