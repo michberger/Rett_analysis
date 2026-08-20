@@ -1,23 +1,7 @@
 library(ggplot2)
 library(tidyverse)
-library(nlme)
-library(lme4)
-library(devtools)
-library(patchwork)
+library(gridExtra)
 library(lubridate)
-library(viridis)
-library(rstatix)
-library(colorRamp2)
-library(circlize)
-library(grid)
-library(ComplexHeatmap)
-library(corrplot)
-library(Hmisc)
-library(janitor)
-library(data.table)
-library(lmerTest)
-library(ggsci)
-
 
 
 #1. Import the complete, compiled Rett Phase 1 dataset.
@@ -37,12 +21,12 @@ Rett_Phase_1$Gx <- factor(Rett_Phase_1$Gx, levels = c("WT", "Hemi"))
 
 #PLOTTING----
 #Set plotting theme defaults.
-my_theme <- theme(axis.text.x = element_text(size = 8), axis.text.y = element_text(size = 8),
-                  axis.title.x = element_text(size = 9), axis.title.y = element_text(size = 12),
+my_theme <- theme(axis.text.x = element_text(size = 9), axis.text.y = element_text(size = 9),
+                  axis.title.x = element_text(size = 10), axis.title.y = element_text(size = 10),
                   title = element_text(size = 8),
-                  legend.title = element_text(size=14), legend.text = element_text(size=12),
+                  legend.title = element_text(size=12), legend.text = element_text(size=10),
                   strip.text = element_text(size = 10), panel.grid.major = element_blank(),
-                  panel.grid.minor = element_blank(), legend.position = "none")
+                  panel.grid.minor = element_blank(), legend.position = "right")
 
 colors <-  c("navyblue","firebrick4" )
 fill <- c( "white", "grey90")
@@ -224,14 +208,14 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
 #4. Boxplot of one variable of interest at a time.----
 #In the aes, change "y = " to the variable and adjust the y = label to the appropriate description.
 
-Boxplot <- ggplot(data = Rett_Phase_1, aes(x=AgeCat, y=Rearing_unsupported_bout_behavior_bin_sum_55,  color = Gx, fill = Gx))+
+Boxplot <- ggplot(data = Rett_Phase_1, aes(x=AgeCat, y=Body_Length,  color = Gx, fill = Gx))+
   geom_boxplot(outlier.size = 1)+ #(outlier.shape = NA)+
   #geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.2)+
   scale_fill_manual(values=fill) +
   scale_color_manual(values = colors)+
   labs(x="Age Category (weeks)", 
-        y = " ",
-        title = "Unsupp. Rearing (bout count)", # adjust y or title labels
+        y = "Body Length (cm)",
+        #title = "Body Weight (g)", # adjust y or title labels
         color = "Genotype", fill = "Genotype")+
   theme_bw()+
   my_theme
@@ -239,10 +223,10 @@ print(Boxplot)
 
 #Adjust the name and size of the plot as needed.
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/UnsupRear_bouts55_nodots.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/body_length_nodots.png",
   plot = Boxplot,
-  width = 2.2,
-  height = 2,
+  width = 4,
+  height = 3,
   dpi = 300)
 
 

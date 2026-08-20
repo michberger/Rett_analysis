@@ -6,19 +6,7 @@ library(ggplot2)
 library(tidyverse)
 library(nlme)
 library(lme4)
-library(devtools)
-library(patchwork)
 library(lubridate)
-library(viridis)
-library(rstatix)
-library(colorRamp2)
-library(circlize)
-library(grid)
-library(ComplexHeatmap)
-library(corrplot)
-library(Hmisc)
-library(janitor)
-library(data.table)
 library(lmerTest)
 library(ggsci)
 
@@ -50,7 +38,7 @@ fill <- c( "white", "grey90")
 
 
 #2. Linear mixed effects model with interaction and repeated-measures design. -----
-analysis <-lmer(Rearing_unsupported_bout_behavior_bin_sum_55 ~ Gx * AgeCat + (1|MouseID), data = Rett_Phase_1)
+analysis <-lmer(Body_Length ~ Gx * AgeCat + (1|MouseID), data = Rett_Phase_1)
 summary(analysis)
 anova(analysis)
 
