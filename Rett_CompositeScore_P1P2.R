@@ -4,15 +4,15 @@
 #Phase 2 to illustrate the effect of the treatment.
 
 libs <- c('dplyr', 'ggplot2', 'readr', 'mixOmics', 'mboost', 
-          'circlize', 'ComplexHeatmap', 'janitor', 'cvms')
+          'circlize', 'ComplexHeatmap', 'janitor', 'cvms', 'here')
 sapply(libs, require, character.only = TRUE)
 
-setwd("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis")
+#setwd("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis")
 
 #Create model with Phase 1 data ----
 
 #Import the raw data file.
-data <- read_csv("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/RETT_p1_rev_final_nextflow_dataset_withthetas_bird_reordered.csv")
+data <- read_csv(here::here("RETT_p1_rev_final_nextflow_dataset_withthetas_bird_reordered.csv"))
 
 data <- data |> mutate(mID = as.factor(MouseID)) |>  #rename(MouseID = mID)
   rename(Asymptote = theta1, Slope = theta2, Displacement = theta3) |> 
