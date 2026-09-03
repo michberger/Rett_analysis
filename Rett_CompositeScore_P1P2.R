@@ -232,19 +232,19 @@ dftmp_old <- data.frame(score = X %*% df_coef$Coefficient) |> bind_cols(data |>
 ggplot(dftmp_old, aes(x = score, color = Gx)) + #, color = Tx)) + 
   geom_density(lwd = 0.9) + 
   scale_color_manual(values = c("firebrick4", "navyblue"))+
-  labs(x = "Composite Index", y = "Density")+ #, title = "Phase 1") + 
+  labs(x = "Composite Score", y = "Density")+ #, title = "Phase 1") + 
   theme_bw() + 
   theme(axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12),
         axis.title.x = element_text(size = 14), axis.title.y = element_text(size = 14),
         legend.text = element_text(size = 10), legend.title = element_text(size = 12), 
          panel.grid.major = element_blank(), panel.grid.minor = element_blank(),
-        legend.position = c(0.8, 0.75))+
+        legend.position = "none")+ #c(0.8, 0.75))+
   guides(color=guide_legend(title="Genotype")) + 
   expand_limits(y = 0)+
   xlim(-2,6)
   #ggtitle("Phase 1 Untreated - training data")
 
-ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/P1rev_TrainingData_CS_density_byGx.png", 
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/P1rev_TrainingData_CS_density_byGx_nolegend.png", 
     width = 3, height = 2.5, dpi = 300)
 
 #Make a plot that has mean +/- SD bird and composite scores
@@ -274,16 +274,16 @@ ggplot(means_dftmp, aes(x = AgeCat, y = Mean, color = Gx, group = Gx)) +
     theme_bw(base_size = 14)+  
     theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(),
           strip.text = element_text(face = "bold", size = 10),
-          legend.position = "right", 
-          axis.title.x = element_text(size = 10), axis.title.y = element_text(size = 10),
-          axis.text.x = element_text(size = 9), axis.text.y = element_text(size = 9),
-          legend.text = element_text(size = 7), legend.title = element_text(size = 8) )+
+          legend.position = "none", 
+          axis.title.x = element_text(size = 14), axis.title.y = element_text(size = 14),
+          axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12),
+          legend.text = element_text(size = 10), legend.title = element_text(size = 12) )+
     labs(
       x = "Age Category (weeks)",
       y = "Mean +/- SD",
       color = "Genotype") 
 
-ggsave("Phase_1_rev/Figures/Phase1_Composite_Bird_byweek.png", width = 5, height = 2.5, dpi = 300)
+ggsave("Phase_1_rev/Figures/Phase1_Composite_Bird_byweek_nolegend.png", width = 4.5, height = 2.5, dpi = 300)
 
 #Phase 1 confusion matrix for mod2 (Leave-One-Animal-Out, not in-sample)----
 # Build results dataframe from LOAO-held-out predictions (data$gxn_pred_loao), not
@@ -505,7 +505,7 @@ p2_all<- dfres_all |> filter(Phase == "Phase2") |>
   geom_density(lwd = 0.8) +
   #ggsci::scale_color_jama(name = "Genotype") +
   scale_color_manual(values = c("firebrick4", "navyblue" ))+
-  scale_linetype_manual(values = c("longdash","solid" ))+
+  scale_linetype_manual(values = c("dashed","solid" ))+
   labs(x = "Composite Score", y = "Density") +
   theme_bw() +
   guides(color = guide_legend(title = "Genotype", order = 1),

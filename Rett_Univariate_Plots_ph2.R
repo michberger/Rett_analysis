@@ -19,9 +19,12 @@ my_theme <- theme(axis.text.x = element_text(size = 8), axis.text.y = element_te
                   title = element_text(size = 8),
                   legend.title = element_text(size=14), legend.text = element_text(size=12),
                   strip.text = element_text(size = 10), panel.grid.major = element_blank(),
-                  panel.grid.minor = element_blank(), legend.position = "right")
-colors <-  c("navyblue","firebrick4" )
-fill <- c( "white", "grey90")
+                  panel.grid.minor = element_blank(), legend.position = "right") 
+                
+#colors <-  c("navyblue","firebrick4" )
+colors <-  c("black","#79af97" ) #Two colors from JAMA pallette
+colors2 <- c("navyblue", "#A8C3DC" , "firebrick4", "#F9A593")
+fill <- c( "white", "grey80")
 alphas <- c(0.4, 0.1)
 shapes <- c(16, 1)
 lines <- c("dashed", "solid")
@@ -32,6 +35,7 @@ All_Rett_Data$TestDate <- mdy(All_Rett_Data$TestDate)
 All_Rett_Data$DOB <- mdy(All_Rett_Data$DOB)
 All_Rett_Data$DOD <- mdy(All_Rett_Data$DOD)
 All_Rett_Data$Tx <- factor(All_Rett_Data$Tx, levels = c("Untreated", "Treated"))
+All_Rett_Data$Grp <- factor(All_Rett_Data$Grp, levels = c("WT.Untreated", "WT.Treated", "Hemi.Untreated", "Hemi.Treated"))
 All_Rett_Data$Gx <- factor(All_Rett_Data$Gx, levels = c("WT", "Hemi"))
 All_Rett_Data$AgeCat <- factor(All_Rett_Data$AgeCat)
 All_Rett_Data$Grp <- factor(All_Rett_Data$Grp)
@@ -185,22 +189,31 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
 
 
 #One variable at a time, Gx by age boxplots.----
-plot <- ggplot(data = All_Rett_Data, aes(y = Rearing_unsupported_bout_behavior_bin_sum_55, x=AgeCat, color = Gx, fill = Tx))+
+plot <- ggplot(data = All_Rett_Data, aes(y = Distance_Traveled, x=AgeCat, color = Grp))+
     geom_boxplot(outlier.size = 1)+ #(outlier.shape = NA)+
     #geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.5, size = 1)+
-    scale_fill_manual(values=fill) +
-    scale_color_manual(values=colors)+
+    #scale_fill_manual(values=fill) +
+    scale_color_manual(values=colors2)+
     #scale_y_continuous(limits = c(0,500))+
     facet_wrap("Gx") +
     labs(x="Age Category (weeks)", y = " ", 
-          title = "Unsupp. Rearing (bouts)",
-          color = "Genotype", fill = "Treatment")+
-    guides(color = "none")+
+          title = "Total Distance (cm)",
+          color = "Group")+#, fill = "Treatment")+
+    #guides(color = "Treatment")+
     theme_bw()+
     my_theme
+#    theme(axis.text.x = element_text(size = 8), axis.text.y = element_text(size = 8),
+#                  axis.title.x = element_text(size = 9), axis.title.y = element_text(size = 9),
+#                  title = element_text(size = 8), strip.text = element_text(size = 10), 
+#                  panel.grid.major = element_blank(), panel.grid.minor = element_blank(), 
+#                  legend.position = "inside", legend.position.inside = c(0.15,0.8), 
+#                  legend.title = element_text(size=8, margin = margin(b = 2)),
+#                  legend.text = element_text(size=7),
+#                  legend.key.size = unit(0.5, "lines"), legend.key.spacing.y = unit(0.1, "lines"),
+#                  legend.spacing.y = unit(0, "lines"), legend.margin = margin(0,0,0,0))
 print(plot)
 
-ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/Rearing_Unsupp55_nodots.png", 
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/Distance_traveled55_legend.png", 
   plot, height = 2, width = 3)
 
 

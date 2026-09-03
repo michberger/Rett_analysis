@@ -217,7 +217,8 @@ ber <- function(truth, pred) {
 
 #Set up a function for Leave One Animal Out parameter tuning.
 tune.splsda.loao <- function(X, Y, animal, ncomp, test.keepX, dist = "max.dist") {
-  
+
+  chosen.keepX <- integer(0)
   ber.by.comp <- vector("list", ncomp)
   for (comp in seq_len(ncomp)) {
     ber.by.k <- setNames(numeric(length(test.keepX)), test.keepX)
@@ -394,7 +395,7 @@ week_labels <- c(`3` = "Week 3",`4` = "Week 4", `5` = "Week 5", `6` = "Week 6",
                   `7` = "Week 7", `8` = "Week 8", `9` = "Week 9", `10` = "Week 10" )
   
 p3 <- dff |> ggplot(aes(x = comp1, y = comp2)) + 
-    geom_point(size = 2, aes(color = Gx)) + 
+    geom_point(size = 1, aes(color = Gx)) + 
     stat_ellipse(geom = "path", aes(color = Gx), alpha = 0.5, level = 0.95) + 
     scale_color_manual(values = colors)+
     #scale_shape_manual(values = shapes)+
@@ -407,8 +408,10 @@ p3 <- dff |> ggplot(aes(x = comp1, y = comp2)) +
           axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12), 
           axis.title.x = element_text(size = 14), strip.text = element_text(size = 14, face = "bold"),
           strip.background = element_rect(fill = "lightgray"),
-          axis.title.y = element_text(size = 14), legend.text = element_text(size=10), 
-          legend.position = "none", legend.title = element_text(size=12)) + 
+          axis.title.y = element_text(size = 14), legend.text = element_text(size=6),
+          legend.position = c(0.08,0.65), legend.title = element_text(size=8, margin = margin(b = 2)),
+          legend.key.size = unit(0.5, "lines"), legend.key.spacing.y = unit(0.1, "lines"),
+          legend.spacing.y = unit(0, "lines"), legend.margin = margin(0,0,0,0)) +
     guides(color = guide_legend(title = "Genotype"))
   p3
 
@@ -432,7 +435,7 @@ write.csv(
 
 #7. Filter loading scores to keep only highest Comp1 and Comp2 scores----
 PLSDA_loadings_high <- res$loadings[[1]] |> as.data.frame() |> rownames_to_column(var = "Feature") |> 
-                    filter(abs(comp1) > 0.02 | (abs(comp2) > 0.02))
+                    filter(abs(comp1) > 0.00 | (abs(comp2) > 0.00))
 PLSDA_loadings_high$Feature <- factor(PLSDA_loadings_high$Feature, levels = PLSDA_loadings_high$Feature)
 
  #Bar plots of PLS-DA Loading scores
