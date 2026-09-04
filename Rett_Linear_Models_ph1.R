@@ -9,6 +9,8 @@ library(lme4)
 library(lubridate)
 library(lmerTest)
 library(ggsci)
+#Set the working directory to repo location before running "here"
+setwd("/Users/bergem/Desktop/git_repositories/Rett_analysis")
 library(here)
 
 #1. Import the complete, compiled Rett Phase 1 dataset.----
@@ -201,7 +203,7 @@ gait_phenotypes <- c("Angular_Velocity", "Limb_Duty", "Step_Length",
                      "Amplitude_Tail_Base", "Amplitude_Tail_Tip",
                      "Amplitude_Nose")
 
-gait_phenotypes <- intersect(gait_phenotypes, colnames(gait_long))
+gait_phenotypes <- intersect(gait_phenotypes, colnames(gait_long)) #gait_long created in section 3.
 
 fit_gait <- function(pheno, data = gait_long) {
   f <- reformulate(c("Gx * AgeCat", "Body_Length", "Speed_Bin", "(1|MouseID)"),
@@ -317,19 +319,26 @@ library(circlize)
 # so a typo or a feature removed by the screen in 5b does not pass unnoticed.
 FEATURES_TO_LABEL <- c(
   # Gait
-  "Step_Width",
-  "Stride_Length",
-  "Amplitude_Tail_Tip",
+  "Step_Width" = "Step Width",
+  "Stride_Length" = "Stride Length",
+  "Amplitude_Tail_Tip"  = "Tail Tip Amplitude",
+  "Amplitude_Nose" = "Nose Amplitude",
+  "Limb_Duty" = "Limb Duty",
   # Open field
-  "Speed" = "Open-field speed",
-  "In_Periphery_time_secs_bin_sum_55" = "Time in periphery",
+  "Speed" = "Speed",
+  "Distance_Traveled" = "Total Distance",
+  "In_Periphery_time_secs_bin_sum_55" = "Time in Periphery",
+  "In_Corner_time_secs_bin_sum_55" = "Time in Corners",
   # Morphometry
-  "aABC_mean",
-  "dB_mean",
+  
   # JABS
-  "Freeze_time_secs_bin_sum_55",
-  "Locomotion_time_secs_bin_sum_55",
-  "grooming_time_secs_bin_sum_55"
+  "Freezing_time_secs_bin_sum_55" = "Behavioral Absence Time",
+  "Escape_bout_behavior_bin_sum_55" = "Escape Bouts",
+  "grooming_time_secs_bin_sum_55" = "Grooming Time",
+  "Rearing_supported_bout_behavior_bin_sum_55" = "Supported Rearing Time",
+  "Rearing_unsupported_bout_behavior_bin_sum_55" = "Unsupported Rearing Time"
+
+
 )
 
 #5a. Feature registry. ----
@@ -354,7 +363,7 @@ gait_stems <- unique(sub("[.](10|15|20|25)$", "",
                          cn[grepl("[.](10|15|20|25)$", cn)]))
 
 bird_items <- c("Hindlimb_Clasp", "Condition", "Tremor",
-                "Breathing", "Mobility", "Gait")
+                "Breathing", "Mobility", "Gait", "Sum_Bird") #Add Sum_Bird?
 
 morphometry <- c(grep("^(aABC|dAC|dB)_", cn, value = TRUE),
                  "mean_rearpaw", "median_rearpaw")
@@ -583,6 +592,7 @@ feature_heatmap <- function(dat,
                             alpha    = 0.05,
                             features_to_label = FEATURES_TO_LABEL,
                             show_row_titles = FALSE,
+                            show_all_names = FALSE,   # TRUE: every row gets its own name instead of anno_mark on a few
                             age_column = c("main", "eta2", "interaction", "none"),
                             age_cap = NULL,
                             cell_width = NULL,
@@ -646,74 +656,85 @@ feature_heatmap <- function(dat,
     labels <- c("n.s.", "0.05", "1e-04", "1e-07", "<1e-10")
   }
 
-  # Which rows get a text label, and what each label says.
-  lab <- resolve_labels(features_to_label)
-
-  if (is.null(lab)) {
-    # Automatic mode: the strongest n_label features in each type.
-    auto <- dat |>
-      group_by(type, Phenotype) |>
-      summarise(best = min(p_fdr_age), .groups = "drop_last") |>
-      slice_min(best, n = n_label, with_ties = FALSE) |>
-      ungroup() |> pull(Phenotype)
-    lab <- tibble(feature = auto, label = pretty_feature(auto))
+  # Which rows get a text label, and what each label says. Skipped entirely
+  # in show_all_names mode: every row already gets its own name via
+  # show_row_names on the Heatmap() itself, so anno_mark() would be redundant.
+  if (show_all_names) {
+    left_anno <- rowAnnotation(
+      Type = row_type,
+      col  = list(Type = type_colours),
+      show_annotation_name = FALSE,
+      simple_anno_size = unit(3, "mm"),
+      annotation_legend_param = list(Type = list(title = "Feature type")))
   } else {
-    # A hand-picked name that never reaches the figure is almost always a typo,
-    # or a feature the screen in 5b removed. Report it with the reason. Dropping
-    # it in silence would leave the figure quietly missing a label you asked for.
-    absent <- setdiff(lab$feature, rownames(m))
-    if (length(absent)) {
-      # Four different reasons, and they call for different fixes. Reporting a
-      # feature you deselected in 5a as "no such column" would send you looking
-      # for a typo that is not there.
-      reason_for <- function(f) {
-        hit <- feature_registry[feature_registry$feature == f, ]
-        if (nrow(hit)) {
-          if (!is.na(hit$drop_reason[1])) return(hit$drop_reason[1])
-          return("fitted, but absent from this panel")
+    lab <- resolve_labels(features_to_label)
+
+    if (is.null(lab)) {
+      # Automatic mode: the strongest n_label features in each type.
+      auto <- dat |>
+        group_by(type, Phenotype) |>
+        summarise(best = min(p_fdr_age), .groups = "drop_last") |>
+        slice_min(best, n = n_label, with_ties = FALSE) |>
+        ungroup() |> pull(Phenotype)
+      lab <- tibble(feature = auto, label = pretty_feature(auto))
+    } else {
+      # A hand-picked name that never reaches the figure is almost always a typo,
+      # or a feature the screen in 5b removed. Report it with the reason. Dropping
+      # it in silence would leave the figure quietly missing a label you asked for.
+      absent <- setdiff(lab$feature, rownames(m))
+      if (length(absent)) {
+        # Four different reasons, and they call for different fixes. Reporting a
+        # feature you deselected in 5a as "no such column" would send you looking
+        # for a typo that is not there.
+        reason_for <- function(f) {
+          hit <- feature_registry[feature_registry$feature == f, ]
+          if (nrow(hit)) {
+            if (!is.na(hit$drop_reason[1])) return(hit$drop_reason[1])
+            return("fitted, but absent from this panel")
+          }
+          if (f %in% colnames(Rett_Phase_1) || f %in% colnames(gait_long))
+            return("a data column, but no feature type in 5a selects it")
+          "no such column in the data, check the spelling"
         }
-        if (f %in% colnames(Rett_Phase_1) || f %in% colnames(gait_long))
-          return("a data column, but no feature type in 5a selects it")
-        "no such column in the data, check the spelling"
+        warning("FEATURES_TO_LABEL: ", length(absent),
+                " entry(s) could not be labelled:\n",
+                paste0("  ", absent, " -> ", vapply(absent, reason_for, ""),
+                       collapse = "\n"), call. = FALSE)
       }
-      warning("FEATURES_TO_LABEL: ", length(absent),
-              " entry(s) could not be labelled:\n",
-              paste0("  ", absent, " -> ", vapply(absent, reason_for, ""),
-                     collapse = "\n"), call. = FALSE)
+      lab <- lab |> filter(feature %in% rownames(m))
     }
-    lab <- lab |> filter(feature %in% rownames(m))
+
+    # anno_mark() wants its rows in matrix order.
+    idx <- match(lab$feature, rownames(m))
+    ord <- order(idx)
+    idx <- idx[ord]
+    lab <- lab[ord, ]
+
+    # Both row annotations sit on the left. rowAnnotation() lays its annotations
+    # out in argument order, running away from the heatmap, so "mark" first puts
+    # the text labels on the outside and keeps the type strip against the cells.
+    # anno_mark() needs side = "left" as well, or its link lines point the wrong
+    # way and the text collides with the heatmap body.
+    anno_args <- list(
+      Type = row_type,
+      col  = list(Type = type_colours),
+      show_annotation_name = FALSE,
+      simple_anno_size = unit(3, "mm"),
+      annotation_legend_param = list(Type = list(title = "Feature type")))
+
+    if (length(idx)) {
+      # which = "row" is required here. rowAnnotation() normally infers it, but
+      # the annotation is built before rowAnnotation() sees it, so it cannot.
+      anno_args <- c(list(mark = anno_mark(at = idx,
+                                           labels = lab$label,
+                                           which = "row",
+                                           side = "left",
+                                           labels_gp = gpar(fontsize = 8),
+                                           link_width = unit(6, "mm"))),
+                     anno_args)
+    }
+    left_anno <- do.call(rowAnnotation, anno_args)
   }
-
-  # anno_mark() wants its rows in matrix order.
-  idx <- match(lab$feature, rownames(m))
-  ord <- order(idx)
-  idx <- idx[ord]
-  lab <- lab[ord, ]
-
-  # Both row annotations sit on the left. rowAnnotation() lays its annotations
-  # out in argument order, running away from the heatmap, so "mark" first puts
-  # the text labels on the outside and keeps the type strip against the cells.
-  # anno_mark() needs side = "left" as well, or its link lines point the wrong
-  # way and the text collides with the heatmap body.
-  anno_args <- list(
-    Type = row_type,
-    col  = list(Type = type_colours),
-    show_annotation_name = FALSE,
-    simple_anno_size = unit(3, "mm"),
-    annotation_legend_param = list(Type = list(title = "Feature type")))
-
-  if (length(idx)) {
-    # which = "row" is required here. rowAnnotation() normally infers it, but
-    # the annotation is built before rowAnnotation() sees it, so it cannot.
-    anno_args <- c(list(mark = anno_mark(at = idx,
-                                         labels = lab$label,
-                                         which = "row",
-                                         side = "left",
-                                         labels_gp = gpar(fontsize = 8),
-                                         link_width = unit(6, "mm"))),
-                   anno_args)
-  }
-  left_anno <- do.call(rowAnnotation, anno_args)
 
   ht <- Heatmap(
     m,
@@ -732,7 +753,16 @@ feature_heatmap <- function(dat,
 
     cluster_rows      = TRUE,
     show_row_dend     = FALSE,
-    show_row_names    = FALSE,        # colour and blocks carry the identity
+    show_row_names    = show_all_names,   # FALSE: colour and blocks carry the identity
+    row_labels        = pretty_feature(rownames(m)),
+    row_names_gp      = gpar(fontsize = 8),
+    # "right" only actually draws if this heatmap sits on the right edge of the
+    # full, possibly-concatenated heatmap list. When age_column != "none" the
+    # age column is appended to the right of this one, so this heatmap is no
+    # longer on that edge and ComplexHeatmap silently drops the names instead
+    # of erroring. "left" is the edge this heatmap always occupies, age column
+    # or not, so it is the choice that reliably shows the names.
+    row_names_side    = "left",
     row_split         = row_type,
     cluster_row_slices = FALSE,
     # character(0) is Heatmap()'s own default and makes each slice take its
@@ -865,6 +895,14 @@ feature_heatmap(S_features, value = "lod")
 # The same panel signed by direction. Recommended for the manuscript.
 feature_heatmap(S_features, value = "signed_lod")
 
+# Same panel, but every row carries its own name instead of a hand-picked few.
+# Needs a much taller AND wider page (row-name text needs its own horizontal
+# room, or ComplexHeatmap silently draws it at zero width), so this is really
+# meant for the PDF export in 5f: on-screen it only looks right if your plot
+# pane is at least as wide/tall as that PDF.
+feature_heatmap(S_features, value = "signed_lod", show_all_names = TRUE,
+                legend_side = "bottom")
+
 #5f. Save. ----
 # Repeated from section 4e, so section 5 can be run on its own.
 dir.create(here("Results"), showWarnings = FALSE)
@@ -883,7 +921,7 @@ write_csv(S_features, here("Results", "Feature_Gx_by_age_contrasts.csv"))
 # for the wrong size: the row titles disappear and the anno_mark labels drift
 # out of their row blocks. ComplexHeatmap measures text against the live device,
 # so the device must already be the right size when draw() runs.
-save_heatmap <- function(file, ..., width = 4.5, height = 14.9) {
+save_heatmap <- function(file, ..., width = 5, height = 10) {
   pdf(file, width = width, height = height)
   on.exit(dev.off(), add = TRUE)
   feature_heatmap(..., newpage = FALSE)
@@ -895,6 +933,19 @@ save_heatmap(here("Results", "Feature_Gx_by_age_heatmap.pdf"),
 
 save_heatmap(here("Results", "Feature_Gx_by_age_heatmap_signed_age.pdf"),
              S_features, value = "signed_lod")
+
+# The all-names version needs one text row per feature to stay legible, so the
+# page height scales with how many features survived the screen in 5b rather
+# than using the fixed height above. It also needs a much wider page than the
+# default 5in: the row-name text competes for horizontal space with the type
+# strip, the age column and the legends, and at 5in ComplexHeatmap silently
+# gives the text zero width instead of erroring, so the names simply vanish.
+# legend_side = "bottom" frees up more of that width for the labels.
+save_heatmap(here("Results", "Feature_Gx_by_age_heatmap_signed_age_all_names.pdf"),
+             S_features, value = "signed_lod", show_all_names = TRUE,
+             legend_side = "bottom",
+             width  = 6.5,
+             height = max(10, nrow(feature_use) * 0.12))
 
 ######Keep the analyses below???######-----
 
