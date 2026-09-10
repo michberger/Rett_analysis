@@ -194,10 +194,11 @@ FEATURES_TO_LABEL <- c(
   "Speed" = "Speed",
   "Distance_Traveled" = "Total Distance",
   "In_Periphery_time_secs_bin_sum_55" = "Time in Periphery",
-  "In_Corner_time_secs_bin_sum_55" = "Time in Corners",
+  # Morphometry
+  
   # JABS
   "Freezing_time_secs_bin_sum_55" = "Behavioral Arrest Time",
-  "Escape_bout_behavior_bin_sum_55" = "Escape Bouts",
+  "Jumping_bout_behavior_bin_sum_55" = "Jumping Bouts",
   "grooming_time_secs_bin_sum_55" = "Grooming Time",
   "Rearing_supported_bout_behavior_bin_sum_55" = "Supported Rearing Time",
   "Rearing_unsupported_bout_behavior_bin_sum_55" = "Unsupported Rearing Time",
@@ -409,8 +410,8 @@ build_matrix <- function(dat, value = c("lod", "signed_lod"), feature_order) {
 # contrast is Treated - Untreated rather than Hemi - WT, and the function
 # takes gx_level and feature_order so it can be called once per genotype.
 
-type_palette <- c("#1F4E79", "#2E7D5B", "#B8860B", "#7B3294", "#C0504D",
-                  "#4F6228", "#984EA3", "#666666")
+type_palette <- c("#1F4E79", "#C0504D","#4F6228","#B8860B", "#4F6228", 
+                   "#2E7D5B","#7B3294", "#984EA3", "#666666")
 type_colours <- setNames(
   type_palette[seq_along(levels(feature_registry$type))],
   levels(feature_registry$type))
@@ -461,7 +462,7 @@ feature_heatmap_tx <- function(dat,
   if (value == "signed_lod") {
     col_fun <- colorRamp2(
       c(-cap, -sig_line - 1e-6, -sig_line, 0, sig_line, sig_line + 1e-6, cap),
-      c("#08519C", "#C6DBEF", flat, flat, flat, "#FCBBA1", "#A50F15"))
+      c("#440154", "#d48ee5", flat, flat, flat, "#8edcd8","#0f6a65"))
     legend_title <- "Treated - Untreated\nFDR p and direction"
     at     <- c(-cap, -sig_line, 0, sig_line, cap)
     labels <- c("lower, 1e-10", "lower, 0.05", "n.s.",
