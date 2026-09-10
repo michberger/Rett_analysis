@@ -7,20 +7,24 @@ library(circlize)
 library(grid)
 library(ComplexHeatmap)
 library(lmerTest)
+#Set the working directory to repo location before running "here"
+setwd("/Users/bergem/Desktop/git_repositories/Rett_analysis")
+library(here)
 
 
 #Import the complete, compiled Rett Phase 2 dataset.----
 
-All_Rett_Data <- read.csv("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/RETT_p2_rev_final_nextflow_dataset_withthetas_bird_reordered.csv")
+All_Rett_Data <- read.csv(here("RETT_p2_rev_final_nextflow_dataset_withthetas_bird_reordered.csv"))
 
 #PLOTTING----
-my_theme <- theme(axis.text.x = element_text(size = 8), axis.text.y = element_text(size = 8),
-                  axis.title.x = element_text(size = 9), axis.title.y = element_text(size = 12),
-                  title = element_text(size = 8),
-                  legend.title = element_text(size=14), legend.text = element_text(size=12),
+my_theme <- theme(axis.text.x = element_text(size = 9), axis.text.y = element_text(size = 9),
+                  axis.title.x = element_text(size = 10), axis.title.y = element_text(size = 10), #axis.title.y = element_blank(),
+                  title = element_text(size = 10),
+                  legend.title = element_text(size=12), legend.text = element_text(size=10),
                   strip.text = element_text(size = 10), panel.grid.major = element_blank(),
-                  panel.grid.minor = element_blank(), legend.position = "right")
+                  panel.grid.minor = element_blank(), legend.position = "none")
 colors <-  c("navyblue","firebrick4" )
+colors2 <- c("darkolivegreen", "darkgoldenrod")
 fill <- c( "white", "grey90")
 alphas <- c(0.4, 0.1)
 shapes <- c(16, 1)
@@ -185,23 +189,24 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
 
 
 #One variable at a time, Gx by age boxplots.----
-plot <- ggplot(data = All_Rett_Data, aes(y = Rearing_unsupported_bout_behavior_bin_sum_55, x=AgeCat, color = Gx, fill = Tx))+
+plot <- ggplot(data = All_Rett_Data, aes(y = Amplitude_Tail_Tip.15, x=AgeCat, color = Tx))+
     geom_boxplot(outlier.size = 1)+ #(outlier.shape = NA)+
     #geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.5, size = 1)+
-    scale_fill_manual(values=fill) +
-    scale_color_manual(values=colors)+
-    #scale_y_continuous(limits = c(0,500))+
+    #scale_fill_manual(values=fill) +
+    scale_color_manual(values=colors2)+
+    #scale_y_continuous(limits = c(0,75))+
+    #scale_y_log10()+
     facet_wrap("Gx") +
-    labs(x="Age Category (weeks)", y = " ", 
-          title = "Unsupp. Rearing (bouts)",
-          color = "Genotype", fill = "Treatment")+
+    labs(x="Age (weeks)", y = " ", 
+          title = "Tail Tip Amplitude",
+          color = "Treatment")+
     guides(color = "none")+
     theme_bw()+
     my_theme
 print(plot)
 
-ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/Rearing_Unsupp55_nodots.png", 
-  plot, height = 2, width = 3)
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/TTA_nodots.png", 
+  plot, height = 2, width = 2.8)
 
 
 #Bird scoring boxplots----
@@ -256,7 +261,7 @@ sum_bird <- ggplot(data = Bird_Summary, aes(x=AgeCat, y=MeanBird, group = Grp, c
   scale_x_continuous(breaks = seq(3,11,1))+
   #scale_y_continuous(breaks = seq(0,12,2))+
   #geom_hline(yintercept = 12)+
-  labs(x="Age Category (weeks)", y = "Total Bird Score", color = "Genotype", shape = "Treatment", linetype = "Treatment" )+
+  labs(x="Age (weeks)", y = "Total Bird Score", color = "Genotype", shape = "Treatment", linetype = "Treatment" )+
   theme_bw()+
   my_theme
 print(sum_bird)
@@ -578,32 +583,32 @@ p <- ggplot(my_features, aes(x = Type, fill = factor(Type))) +
 #Survival over time----
 
 Initial_counts <- All_Rett_Data %>%
-  filter(TestWeek==5) %>% 
-  group_by(GxTx) %>%
+  filter(AgeCat==5) %>% 
+  group_by(Grp) %>%
   summarise(initial_n = n())
 
 
 Count_by_week <- All_Rett_Data %>% 
-                    group_by(TestWeek, GxTx, Gx, Tx) %>% 
+                    group_by(AgeCat, Grp, Gx, Tx) %>% 
                     summarise(n = n())
-Count_by_week <- Count_by_week %>% mutate(n = ifelse((GxTx=="WT.Treated" & TestWeek==4), 11, n)) %>% 
-        left_join(Initial_counts, by = "GxTx") %>%
+Count_by_week <- Count_by_week %>% mutate(n = ifelse((Grp=="WT.Treated" & AgeCat==4), 11, n)) %>% 
+        left_join(Initial_counts, by = "Grp") %>%
         mutate(percent_alive = (n / initial_n) * 100)
 
-Count_by_week$GxTx <- as.factor(Count_by_week$GxTx)
+Count_by_week$Grp <- as.factor(Count_by_week$Grp)
 Count_by_week$Gx <- as.factor(Count_by_week$Gx)
 Count_by_week$Tx <- as.factor(Count_by_week$Tx)
 #Count_by_week$TestWeek <- as.numeric(levels(Count_by_week$TestWeek))[Count_by_week$TestWeek]
 
-survival <- ggplot(Count_by_week, aes(TestWeek, percent_alive, color=Gx, shape=Tx, linetype = Tx  ))+
+survival <- ggplot(Count_by_week, aes(AgeCat, percent_alive, color=Gx, shape=Tx, linetype = Tx, group = Grp))+
   geom_point(size=2)+
   geom_line()+
   scale_color_manual(values = colors )+
   scale_shape_manual(values = shapes)+
   scale_linetype_manual(values = lines)+
-  ylim(0,100)+
-  scale_x_continuous(limits = c(4, 11), breaks = 4:11) +
-  labs(x="Age Category (weeks)", y = "Percent survival", color = "Genotype", shape = "Treatment", linetype = "Treatment")+
+  #ylim(0,100)+
+  #scale_x_discrete(limits = c(4, 11), breaks = 4:11) +
+  labs(x="Age (weeks)", y = "Percent survival", color = "Genotype", shape = "Treatment", linetype = "Treatment")+
   facet_wrap("Gx")+
   theme_bw()+
   my_theme
@@ -611,7 +616,7 @@ survival <- ggplot(Count_by_week, aes(TestWeek, percent_alive, color=Gx, shape=T
 print(survival)
 
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/Michelle Berger/Rett Project Docs/R_Analysis/Phase_2/Figures/Survival.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/Figures/Survival.png",
   plot = survival,
   width = 3.5,
   height = 2,
