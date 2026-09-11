@@ -571,7 +571,7 @@ build_matrix <- function(dat, value = c("lod", "signed_lod")) {
 # Keyed off the factor levels, not off hard-coded type names. Renaming a type
 # or dropping one then cannot break the annotation with
 # "cannot map colors to some of the levels".
-type_palette <- c("#1F4E79", "#C0504D","#B8860B", "#4F6228",  "#2E7D5B","#7B3294", 
+type_palette <- c("#1F4E79", "#C0504D","#4F6228","#B8860B", "#4F6228",  "#2E7D5B","#7B3294", 
                    "#984EA3", "#666666")
 type_colours <- setNames(
   type_palette[seq_along(levels(feature_registry$type))],
