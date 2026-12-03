@@ -622,6 +622,44 @@ ggsave(
   height = 2,
   dpi = 300)
 
+#Survival statistics: Tx comparison within each Gx (Kaplan-Meier + log-rank test)----
+
+library(survival)
+library(survminer)
+
+#One row per mouse: age at death (event = 1, from DOD) or age at last
+#observation if still alive (censored, event = 0, since DOD is NA).
+#Unlike Phase 1, exact DOB/DOD dates are available, so age is continuous
+#(weeks) rather than the discrete AgeCat bucket.
+Mouse_survival <- All_Rett_Data %>%
+  group_by(MouseID, Gx, Tx) %>%
+  summarise(DOB = first(DOB), DOD = first(DOD), last_test = max(TestDate), .groups = "drop") %>%
+  mutate(event = if_else(is.na(DOD), 0, 1),
+         end_date = if_else(event == 1, DOD, last_test),
+         age_wks = as.numeric(end_date - DOB) / 7) %>%
+  as.data.frame() %>%
+  select(Gx, Tx, event, age_wks)
+
+#Log-rank test comparing Treated vs. Untreated, run separately within each genotype.
+cat("--- WT: Treated vs. Untreated ---\n")
+print(survdiff(Surv(age_wks, event) ~ Tx, data = filter(Mouse_survival, Gx == "WT")))
+
+cat("--- Hemi: Treated vs. Untreated ---\n")
+print(survdiff(Surv(age_wks, event) ~ Tx, data = filter(Mouse_survival, Gx == "Hemi")))
+
+#Kaplan-Meier curves faceted by genotype, each panel's log-rank p-value annotated.
+fit_tx <- survfit(Surv(age_wks, event) ~ Tx, data = Mouse_survival)
+survival_km_tx <- ggsurvplot_facet(fit_tx, data = Mouse_survival,
+                                    facet.by = "Gx",
+                                    palette = colors2,
+                                    pval = TRUE,
+                                    conf.int = FALSE,
+                                    xlab = "Age (weeks)",
+                                    ylab = "Percent survival",
+                                    legend.title = "Treatment",
+                                    ggtheme = theme_bw() + my_theme)
+print(survival_km_tx)
+
 
 
 
