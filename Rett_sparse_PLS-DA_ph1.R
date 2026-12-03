@@ -217,7 +217,8 @@ ber <- function(truth, pred) {
 
 #Set up a function for Leave One Animal Out parameter tuning.
 tune.splsda.loao <- function(X, Y, animal, ncomp, test.keepX, dist = "max.dist") {
-  
+
+  chosen.keepX <- integer(0)  # best keepX for each previously tuned component
   ber.by.comp <- vector("list", ncomp)
   for (comp in seq_len(ncomp)) {
     ber.by.k <- setNames(numeric(length(test.keepX)), test.keepX)
@@ -247,7 +248,7 @@ tune.splsda.loao <- function(X, Y, animal, ncomp, test.keepX, dist = "max.dist")
 tune.splsda <- tune.splsda.loao(X, Y, animal,
                           ncomp = 2,   #change this value until adding more comps does not improve BER
                           dist = "max.dist",
-                          test.keepX = c(5, 10, 20, 30, 40, 50, 75, 100, 150, 200, 250)
+                          test.keepX = c(5, 10, 20, 30, 40, 50, 75, 100, 150, 200, 250, 300)
                             )
 optimal.keepX <- tune.splsda$choice.keepX
 
@@ -394,7 +395,7 @@ week_labels <- c(`3` = "Week 3",`4` = "Week 4", `5` = "Week 5", `6` = "Week 6",
                   `7` = "Week 7", `8` = "Week 8", `9` = "Week 9", `10` = "Week 10" )
   
 p3 <- dff |> ggplot(aes(x = comp1, y = comp2)) + 
-    geom_point(size = 2, aes(color = Gx)) + 
+    geom_point(size = 1, aes(color = Gx)) + 
     stat_ellipse(geom = "path", aes(color = Gx), alpha = 0.5, level = 0.95) + 
     scale_color_manual(values = colors)+
     #scale_shape_manual(values = shapes)+
@@ -427,12 +428,13 @@ ggsave(
   
  #Save all of the loading scores to a file
 PLSDA_loadings <- res$loadings[[1]] |> as.data.frame() |> rownames_to_column(var = "Feature") 
+
 write.csv(
   PLSDA_loadings, "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/sPLSDA_loading_scores_all.csv")
 
 #7. Filter loading scores to keep only highest Comp1 and Comp2 scores----
 PLSDA_loadings_high <- res$loadings[[1]] |> as.data.frame() |> rownames_to_column(var = "Feature") |> 
-                    filter(abs(comp1) > 0.02 | (abs(comp2) > 0.02))
+                    filter(abs(comp1) > 0.01 | (abs(comp2) > 0.01))
 PLSDA_loadings_high$Feature <- factor(PLSDA_loadings_high$Feature, levels = PLSDA_loadings_high$Feature)
 
  #Bar plots of PLS-DA Loading scores
@@ -469,20 +471,21 @@ PLSDA_long <- PLSDA_loadings_high %>%
          Feature = factor(Feature, levels = PLSDA_loadings_high$Feature))
 
  p7<- ggplot(PLSDA_long |> filter(Component=="Comp1" | Component == "Comp2"),
-                        aes(x = Component, y = Feature, fill = value)) +
+                        aes(y = Component, x = Feature, fill = value)) +
     geom_tile() +
     scale_fill_gradient2(low = "#440154", mid = "white", high = "#21918c", midpoint = 0) +
     theme_minimal() +
-    theme(axis.text.x = element_text(size = 9, angle = 90, hjust = 0.5),
+    theme(axis.text.y = element_text(size = 9),# hjust = 0.5),
           axis.title.y = element_blank(), axis.title.x = element_blank(),
-          axis.text.y = element_text(size =6, margin = margin(t = 5)), legend.position = "right") +
+          axis.text.x = element_text(size = 6, margin = margin(t = 5), angle = 90, hjust = 1, vjust = 0.5),
+          legend.position = "right") +
     labs(fill = "Loading")
           #x = "Feature",
           #y = "Component",
  p7
 
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/sPLSDA_loading_heatmap_wlegend_vert.png",
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/sPLSDA_loading_heatmap_wlegend_horiz.png",
   plot = p7,
   width = 4,
   height = 4,

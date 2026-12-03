@@ -7,8 +7,7 @@ libs <- c('dplyr', 'ggplot2', 'readr', 'mixOmics', 'mboost',
           'circlize', 'ComplexHeatmap', 'janitor', 'cvms', 'here')
 sapply(libs, require, character.only = TRUE)
 
-#setwd("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis")
-
+setwd("/Users/bergem/Desktop/git_repositories/Rett_analysis/")
 #Create model with Phase 1 data ----
 
 #Import the raw data file.
@@ -219,11 +218,13 @@ ggplot(df_coef2, aes(x = Feature, y = Coefficient)) +
   labs(x = "Feature", y = latex2exp::TeX("Coefficient, $\\theta$")) + 
   theme(axis.text.x = element_text(size = 8, angle = 90, hjust = 1, vjust = 0.5, margin = margin(t = 10)),
         axis.title.y = element_text(size = 12, hjust = 0.9),
-        axis.title.x = element_blank()) + 
+        axis.title.x = element_blank())  +
   ggbreak::scale_y_break(c(-10, -60), scales = 1) + 
   ggbreak::scale_y_break(c(10, 60), scales = 1)
 
-ggsave("Phase_1_rev/Figures/Phase1rev_CompositeScore_featureCoefficients_update.png", width = 7.5, height = 5, dpi = 300)
+ggsave(here("Results/Phase1rev_CompositeScore_featureCoef_mod1.png"), 
+        width = 5, height = 5, dpi = 300)
+
 
 #Plots the composite score densities for each genotype
 X <- data |> dplyr::select(all_of(features)) |> as.matrix()
@@ -232,20 +233,20 @@ dftmp_old <- data.frame(score = X %*% df_coef$Coefficient) |> bind_cols(data |>
 ggplot(dftmp_old, aes(x = score, color = Gx)) + #, color = Tx)) + 
   geom_density(lwd = 0.9) + 
   scale_color_manual(values = c("firebrick4", "navyblue"))+
-  labs(x = "Composite Index", y = "Density")+ #, title = "Phase 1") + 
+  labs(x = "Composite Score", y = "Density")+ #, title = "Phase 1") + 
   theme_bw() + 
-  theme(axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12),
-        axis.title.x = element_text(size = 14), axis.title.y = element_text(size = 14),
+  theme(axis.text.x = element_text(size = 14), axis.text.y = element_text(size = 14),
+        axis.title.x = element_text(size = 16), axis.title.y = element_text(size = 16),
         legend.text = element_text(size = 10), legend.title = element_text(size = 12), 
          panel.grid.major = element_blank(), panel.grid.minor = element_blank(),
-        legend.position = c(0.8, 0.75))+
+        legend.position = "none")+ #c(0.8, 0.75))+
   guides(color=guide_legend(title="Genotype")) + 
   expand_limits(y = 0)+
   xlim(-2,6)
   #ggtitle("Phase 1 Untreated - training data")
 
-ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/P1rev_TrainingData_CS_density_byGx.png", 
-    width = 3, height = 2.5, dpi = 300)
+ggsave(here("Results/P1rev_TrainingData_CS_density_byGx.png"), 
+    width = 5, height = 3, dpi = 300)
 
 #Make a plot that has mean +/- SD bird and composite scores
 means_dftmp <- dftmp_old %>%
@@ -283,7 +284,7 @@ ggplot(means_dftmp, aes(x = AgeCat, y = Mean, color = Gx, group = Gx)) +
       y = "Mean +/- SD",
       color = "Genotype") 
 
-ggsave("Phase_1_rev/Figures/Phase1_Composite_Bird_byweek.png", width = 5, height = 2.5, dpi = 300)
+ggsave(here("Results/Phase1_Composite_Bird_byweek.png"), width = 5, height = 2.5, dpi = 300)
 
 #Phase 1 confusion matrix for mod2 (Leave-One-Animal-Out, not in-sample)----
 # Build results dataframe from LOAO-held-out predictions (data$gxn_pred_loao), not
@@ -324,12 +325,12 @@ cvms::plot_confusion_matrix(
   theme_minimal(base_size = 12) +
   labs(x = "True Genotype", y = "Predicted Genotype")
 
-ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/Phase1rev_ConfusionMatrix_LOAO.png",
+ggsave(here("Results/Phase1rev_ConfusionMatrix_LOAO.png"),
               width = 4, height = 4, dpi = 300)
 
 #------------------------------------------------------------------------------
 #Apply model developed with Phase 1 data to Phase 2 data------
-data2 <- read_csv("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_2_rev/RETT_p2_rev_final_nextflow_dataset_withthetas_bird_reordered.csv") |> 
+data2 <- read_csv(here("RETT_p2_rev_final_nextflow_dataset_withthetas_bird_reordered.csv")) |> 
   rename("asymptote" = theta1, "slope" = theta2, "displacement" = theta3)
 
 # Clean feature names in data2 to match training data
@@ -454,13 +455,8 @@ p1_train<-dfres_all |> filter(Phase == "Phase1") |> filter(tx == "Untreated") |>
   ggtitle("Phase 1 Untreated")
 print(p1_train)
 
-ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/P1_training_density.png",
-  plot = p1_train,
-  width = 2.5,
-  height = 2,
-  dpi = 300
-)  
+ggsave(here("Results/P1_training_density.png",), 
+    plot = p1_train, width = 5, height = 5, dpi = 300)
 
 p2_test <- dfres_all |> filter(Phase == "Phase2") |> filter(tx == "Untreated") |>
   ggplot(aes(x = sum_bird_pred, color = gx)) +
@@ -471,20 +467,20 @@ p2_test <- dfres_all |> filter(Phase == "Phase2") |> filter(tx == "Untreated") |
   #theme_classic(base_size = 14) +
   theme_bw()+
   #guides(color=guide_legend(title="Genotype")) +
-  theme(title = element_text(size = 12), axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12), 
-          axis.title.x = element_text(size = 14), axis.title.y = element_text(size = 14), 
+  theme(title = element_text(size = 12), axis.text.x = element_text(size = 14), axis.text.y = element_text(size = 14), 
+          axis.title.x = element_text(size = 16), axis.title.y = element_text(size = 16), 
           legend.position = "none", panel.grid.major = element_blank(),
                   panel.grid.minor = element_blank() ) +
-  xlim(-2,6)+
+  xlim(-2,6)
   #expand_limits(y = 0) + 
-  ggtitle("Phase 2 Untreated")
+  #ggtitle("Phase 2 Untreated")
 print(p2_test)
 
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/P2_testing_density.png",
+  here("Results/P2_testing_density.png"),
   plot = p2_test,
-  width = 2.5,
-  height = 2,
+  width = 5,
+  height = 3,
   dpi = 300)
 
 p2_treat <- dfres_all |> filter(Phase == "Phase2") |> filter(tx == "Treated") |>
@@ -510,19 +506,19 @@ p2_all<- dfres_all |> filter(Phase == "Phase2") |>
   theme_bw() +
   guides(color = guide_legend(title = "Genotype", order = 1),
          linetype = guide_legend(title = "Treatment", order = 2))+
-  theme(title = element_text(size = 12), axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12), 
-          axis.title.x = element_text(size = 14), axis.title.y = element_text(size = 14), 
+  theme(title = element_text(size = 12), axis.text.x = element_text(size = 14), axis.text.y = element_text(size = 14), 
+          axis.title.x = element_text(size = 16), axis.title.y = element_text(size = 16), 
           panel.grid.major = element_blank(), panel.grid.minor = element_blank(), legend.position = "right") +
   #expand_limits(y = 0) 
-  xlim(-2,6)+
-  ggtitle("Phase 2, Treated and Untreated")
+  xlim(-2,6)
+  #ggtitle("Phase 2, Treated and Untreated")
 print(p2_all)
 
 ggsave(
-  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/P2_all_density.png",
+  here("Results/P2_all_density.png"),
   plot = p2_all,
-  width = 5,
-  height = 4,
+  width = 6,
+  height = 3,
   dpi = 300)
 
 dfres_all |>

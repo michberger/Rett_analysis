@@ -332,11 +332,18 @@ FEATURES_TO_LABEL <- c(
   "Freezing_time_secs_bin_sum_55" = "Behavioral Arrest Time",
   "Jumping_bout_behavior_bin_sum_55" = "Jumping Bouts",
   "grooming_time_secs_bin_sum_55" = "Grooming Time",
-  "Rearing_supported_bout_behavior_bin_sum_55" = "Supported Rearing Time",
-  "Rearing_unsupported_bout_behavior_bin_sum_55" = "Unsupported Rearing Time",
-  "Wall_facing_bout_behavior_bin_sum_55" = "Wall Facing Bouts"
+  "Rearing_supported_bout_behavior_bin_sum_55" = "Supported Rearing Bouts",
+  "Rearing_unsupported_bout_behavior_bin_sum_55" = "Unsupported Rearing Bouts",
+  "Wall_facing_bout_behavior_bin_sum_55" = "Wall Facing Bouts",
 
-
+  # Bird
+  "Sum_Bird" = "Sum Bird",
+  "Hindlimb_Clasp" = "HL Clasping",
+  "Condition" = "Condition",
+  "Tremor" = "Tremor",
+  "Breathing" = "Breathing",
+  "Mobility" = "Mobility",
+  "Gait" = "Gait"
 )
 
 #5a. Feature registry. ----
@@ -404,11 +411,13 @@ feature_registry <- bind_rows(
   tibble(feature = gait_stems,  type = "Gait", family = "binned"),
   tibble(feature = open_field,  type = "Open field",      family = "session"),
   tibble(feature = morphometry, type = "Morphometry",     family = "session"),
-  tibble(feature = jabs,        type = "JABS behaviour",  family = "session")
+  tibble(feature = jabs,        type = "JABS behaviour",  family = "session"),
+  tibble(feature = bird_items,  type = "Bird score",  family = "session")
 ) |>
   mutate(type = factor(type, levels = c("Gait", "Open field",
                                         "Morphometry",
-                                        "JABS behaviour")))
+                                        "JABS behaviour",
+                                        "Bird score")))
 
 # Every feature must be claimed by exactly one type. If two type vectors select
 # the same column, that feature is fitted twice, pivot_wider then reports
