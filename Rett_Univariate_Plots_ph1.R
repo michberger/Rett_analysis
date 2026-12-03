@@ -2,6 +2,8 @@ library(ggplot2)
 library(tidyverse)
 library(gridExtra)
 library(lubridate)
+library(survival)
+library(survminer)
 #Set the working directory to repo location before running "here"
 setwd("/Users/bergem/Desktop/git_repositories/Rett_analysis")
 library(here)
@@ -21,10 +23,17 @@ Rett_Phase_1$Cohort <- factor(Rett_Phase_1$Cohort)
 Rett_Phase_1$AgeCat <- factor(Rett_Phase_1$AgeCat)
 Rett_Phase_1$Gx <- factor(Rett_Phase_1$Gx, levels = c("WT", "Hemi"))
 
+#Calculate a new variable of body weight/body length ratio.
+Rett_Phase_1 <- Rett_Phase_1 |> mutate(Weight_Length_Ratio = Weight / Body_Length)
+
+#Calculate a new variable of body width/body length ratio.
+#Convert rear paw width (in mm) to cm before dividing by body length
+Rett_Phase_1 <- Rett_Phase_1 |> mutate(Width_Length_Ratio = (mean_rearpaw/10) / Body_Length)
+
 #PLOTTING----
 #Set plotting theme defaults.
-my_theme <- theme(axis.text.x = element_text(size = 9), axis.text.y = element_text(size = 9),
-                  axis.title.x = element_text(size = 10), axis.title.y = element_blank(), #axis.title.y = element_text(size = 10),
+my_theme <- theme(axis.text.x = element_text(size = 12), axis.text.y = element_text(size = 12),
+                  axis.title.x = element_text(size = 12), axis.title.y = element_text(size = 14),# axis.title.y = element_blank(),
                   title = element_text(size = 10),
                   legend.title = element_text(size=10), legend.text = element_text(size=10),
                   strip.text = element_text(size = 10), panel.grid.major = element_blank(),
@@ -33,7 +42,7 @@ my_theme <- theme(axis.text.x = element_text(size = 9), axis.text.y = element_te
 colors <-  c("navyblue","firebrick4" )
 fill <- c( "white", "grey90")
 
-#2. Survival over time----
+#2a. Survival over time, manual----
 Initial_counts <- Rett_Phase_1 %>%
   filter(AgeCat==3) %>% 
   group_by(Gx) %>%
@@ -66,12 +75,84 @@ ggsave(
   height = 3,
   dpi = 300)
 
+#2b. Survival statistics (Kaplan-Meier + log-rank test)----
 
-#3a. All Gait variables, Gx by age boxplots----
+#Collapse to one row per mouse: the last AgeCat it was observed at, and
+#whether that reflects death before the study ended (event = 1) or
+#surviving to the final AgeCat alive (censored, event = 0). This mirrors
+#the assumption already implicit in Count_by_week above (dropout = death).
+max_age <- max(as.numeric(as.character(Rett_Phase_1$AgeCat)))
+
+Mouse_survival <- Rett_Phase_1 %>%
+  group_by(MouseID, Gx) %>%
+  summarise(last_age = max(as.numeric(as.character(AgeCat))), .groups = "drop") %>%
+  mutate(event = if_else(last_age < max_age, 1, 0))
+
+#Kaplan-Meier fit and log-rank test comparing Gx groups.
+km_fit <- survfit(Surv(last_age, event) ~ Gx, data = Mouse_survival)
+logrank <- survdiff(Surv(last_age, event) ~ Gx, data = Mouse_survival)
+print(logrank)
+
+#Kaplan-Meier plot with the log-rank p-value annotated.
+survival_km <- ggsurvplot(km_fit, data = Mouse_survival,
+                           palette = colors,
+                           pval = TRUE,
+                           conf.int = FALSE,
+                           surv.scale = "percent",
+                           xlab = "Age (weeks)",
+                           ylab = "Percent survival",
+                           legend.title = "Genotype", 
+                           legend = "none",
+                           ggtheme = theme_bw() + my_theme)
+print(survival_km)
+
+ggsave(
+  filename = "/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/Survival_KM.png",
+  plot = survival_km$plot,
+  width = 4,
+  height = 2.5,
+  dpi = 300)
+
+#Cox proportional hazards model, for a hazard ratio + 95% CI alongside the log-rank p-value.
+#Note: if one Gx group has zero deaths (complete separation), the HR/CI below will be
+#degenerate (infinite) and unreliable -- the log-rank p-value above is still valid and
+#is the number to report in that case.
+cox_fit <- coxph(Surv(last_age, event) ~ Gx, data = Mouse_survival)
+summary(cox_fit)
+
+#Print dataset column names to define plot groups.
+print(colnames(Rett_Phase_1))
+
+#3a. All Body Size variables, Gx by age boxplots----
+SizeCols <- colnames(Rett_Phase_1)    
+SizeCols <- SizeCols[c(15, 107, 421:422)]
+
+plot_list <- list()
+
+for (var in SizeCols){
+  plot <- ggplot(data = Rett_Phase_1, aes(y = .data[[var]], x=AgeCat, color = Gx, fill = Gx))+ 
+    geom_boxplot(outlier.shape = NA)+
+    geom_point(position = position_jitterdodge(jitter.width = 0.1), alpha=0.2)+
+    scale_fill_manual(values=fill) +
+    scale_color_manual(values=colors) +
+    labs(x="Age Cat (weeks)", fill = "Genotype", color = "Genotype")+
+    theme_bw()+
+    my_theme
+  
+  plot_list[[var]] <- plot
+  print(plot)
+}
+
+#Save plots in a 2x2 grid in a PDF doc.
+size_plots <-gridExtra::marrangeGrob(plot_list, nrow=2, ncol=2)
+ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/Sizeplots_All.pdf",
+          size_plots, width = 14, height = 10, units = "in", dpi = 300)
+
+#3b. All Gait variables, Gx by age boxplots----
 
 #Make a list of the gait variables.
 GaitCols <- colnames(Rett_Phase_1)    
-GaitCols <- GaitCols[c(14:89)]
+GaitCols <- GaitCols[c(14, 16:89)]
 
 plot_list <- list()
 
@@ -95,7 +176,7 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
           gait_plots, width = 14, height = 10, units = "in", dpi = 300)
 
 
-#3b. All Morphometric variables----
+#3c. All Morphometric variables----
 
 #Make a list of the morphometric variables.
 MorphCols <- colnames(Rett_Phase_1)    
@@ -121,7 +202,7 @@ morpho_plots <-gridExtra::marrangeGrob(plot_list, nrow=2, ncol=2)
 ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/Morphoplots_All.pdf",
           morpho_plots, width = 14, height = 10, units = "in", dpi = 300)
 
-#3c. All F Boli variables----
+#3d. All F Boli variables----
 FBoliCols <- colnames(Rett_Phase_1)    
 FBoliCols <- FBoliCols[c(104:106)] 
 
@@ -146,7 +227,7 @@ ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis
           morpho_plots, width = 14, height = 10, units = "in", dpi = 300)
 
 
-#3d. All JABS features variables----
+#3e. All JABS features variables----
 #Break the JABS features into three groups by time bin for plotting.
 Features_20 <- Rett_Phase_1 %>% select(contains("bin_avg_20") | contains("bin_first_20") | contains("bin_sum_20") | contains("bin_last_20"))
 Features_20 <- Features_20[, order(colnames(Features_20))] 
@@ -181,7 +262,7 @@ feature_plots <-gridExtra::marrangeGrob(plot_list, nrow=2, ncol=2, top = NULL)
 ggsave("/Volumes/vkumar/kumarlab-new/MichelleBerger/Rett_Project_Docs/R_Analysis/Phase_1_rev/Figures/JABS_55_plots_All.pdf",
           feature_plots, width = 14, height = 10, units = "in", dpi = 300)
 
-#3e. Bird scoring boxplots----
+#3f. Bird scoring boxplots----
 BirdCols <- colnames(Rett_Phase_1)    
 BirdCols <- BirdCols[c(108:114)] 
 
